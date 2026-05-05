@@ -3,8 +3,17 @@
  * Handles authentication, API calls, navbar rendering, and session storage.
  */
 
-// Base URL for backend API – adjust if backend runs on a different port
-const API_BASE = 'http://localhost:5000/api';
+// Base URL for backend API.
+// Auto-detects environment:
+//   • localhost / 127.0.0.1 → local dev backend on port 5000
+//   • anywhere else (Netlify, custom domain) → Clever Cloud production backend
+const API_BASE = (() => {
+    const host = window.location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1' || host === '') {
+        return 'http://localhost:5000/api';
+    }
+    return 'https://app-cefcadb2-411e-4683-a7be-12b1fe3ea6fe.cleverapps.io/api';
+})();
 
 /**
  * Store JWT token and user data in sessionStorage after login.
