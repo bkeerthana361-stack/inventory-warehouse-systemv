@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>User Management - Warehouse System</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .filters {
+            display: flex;
+            gap: 15px;
+            margin: 15px 0;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .filter-group {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .filter-group label {
+            font-weight: 600;
+        }
+        .filter-group input, .filter-group select {
+            padding: 6px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        .section {
+            margin-top: 30px;
+            border-top: 2px solid #ddd;
+            padding-top: 20px;
+        }
+        .section h3 {
+            margin-top: 0;
+        }
+        .restore-btn {
+            background: #28a745;
+        }
+        .restore-btn:hover {
+            background: #218838;
+        }
+        .delete-permanent {
+            background: #dc3545;
+        }
+        .delete-permanent:hover {
+            background: #c82333;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navbar will be injected here -->
+    <div id="navbar"></div>
+
+    <div class="container">
+        <h2>User Management</h2>
+
+        <!-- Form to create a new user (active immediately) – admin only -->
+        <div id="userControls">
+            <h3>Create New User (Active Immediately)</h3>
+            <form id="userForm">
+                <input type="text" id="userName" placeholder="Name" required>
+                <input type="email" id="userEmail" placeholder="Email" required>
+                <input type="password" id="userPassword" placeholder="Password" required>
+                <select id="userRole" required>
+                    <option value="">Select Role</option>
+                    <option value="inventory_manager">Inventory Manager</option>
+                    <option value="warehouse_manager">Warehouse Manager</option>
+                    <option value="warehouse_staff">Warehouse Staff</option>
+                </select>
+                <button type="submit">Create User</button>
+            </form>
+        </div>
+
+        <!-- Pending Approvals Section (status = 0, not deleted) -->
+        <div class="section">
+            <h3>⏳ Pending Approvals</h3>
+            <div class="filters">
+                <div class="filter-group">
+                    <label>Name:</label>
+                    <input type="text" id="pendingNameFilter" placeholder="Enter name...">
+                </div>
+                <div class="filter-group">
+                    <label>Email:</label>
+                    <input type="text" id="pendingEmailFilter" placeholder="Enter email...">
+                </div>
+                <div class="filter-group">
+                    <label>Role:</label>
+                    <select id="pendingRoleFilter">
+                        <option value="">All</option>
+                        <option value="inventory_manager">Inventory Manager</option>
+                        <option value="warehouse_manager">Warehouse Manager</option>
+                        <option value="warehouse_staff">Warehouse Staff</option>
+                    </select>
+                </div>
+            </div>
+            <table id="pendingTable">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>Requested At</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <!-- Active Users Section (status = 1, not deleted) -->
+        <div class="section">
+            <h3>✅ Active Users</h3>
+            <div class="filters">
+                <div class="filter-group">
+                    <label>Name:</label>
+                    <input type="text" id="activeNameFilter" placeholder="Enter name...">
+                </div>
+                <div class="filter-group">
+                    <label>Email:</label>
+                    <input type="text" id="activeEmailFilter" placeholder="Enter email...">
+                </div>
+                <div class="filter-group">
+                    <label>Role:</label>
+                    <select id="activeRoleFilter">
+                        <option value="">All</option>
+                        <option value="inventory_manager">Inventory Manager</option>
+                        <option value="warehouse_manager">Warehouse Manager</option>
+                        <option value="warehouse_staff">Warehouse Staff</option>
+                    </select>
+                </div>
+            </div>
+            <table id="activeTable">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>Created At</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <!-- Deleted Users Section (soft‑deleted: deleted_at IS NOT NULL) -->
+        <div class="section">
+            <h3>🗑️ Deleted Users</h3>
+            <div class="filters">
+                <div class="filter-group">
+                    <label>Name:</label>
+                    <input type="text" id="deletedNameFilter" placeholder="Enter name...">
+                </div>
+                <div class="filter-group">
+                    <label>Email:</label>
+                    <input type="text" id="deletedEmailFilter" placeholder="Enter email...">
+                </div>
+                <div class="filter-group">
+                    <label>Role:</label>
+                    <select id="deletedRoleFilter">
+                        <option value="">All</option>
+                        <option value="inventory_manager">Inventory Manager</option>
+                        <option value="warehouse_manager">Warehouse Manager</option>
+                        <option value="warehouse_staff">Warehouse Staff</option>
+                    </select>
+                </div>
+            </div>
+            <table id="deletedTable">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>Deleted At</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script src="common.js"></script>
+    <script>
+        // Only admin can access this page
+        const currentUser = requireAuth();
+        if (currentUser.role !== 'admin') {
+            alert('Access denied');
+            window.location.href = 'dashboard.html';
+        }
+
+        // Store data for filtering
+        let pendingUsers = [];
+        let activeUsers = [];
+        let deletedUsers = [];
+
+        // Create new user (active immediately) – admin only
+        document.getElementById('userForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('userName').value;
+            const email = document.getElementById('userEmail').value;
+            const password = document.getElementById('userPassword').value;
+            const role = document.getElementById('userRole').value;
+            try {
+                await apiFetch('/auth/register', {
+                    method: 'POST',
+                    body: JSON.stringify({ name, email, password, role })
+                });
+                loadAll();
+                e.target.reset();
+            } catch (err) {
+                alert(err.message);
+            }
+        });
+
+        // Load all three user categories from API
+        async function loadAll() {
+            try {
+                const [pending, active, deleted] = await Promise.all([
+                    apiFetch('/users/pending'),
+                    apiFetch('/users'), // all active users (status 0 or 1, not deleted)
+                    apiFetch('/users/deleted')
+                ]);
+                // Separate active into status=1 only (pending are already separate)
+                pendingUsers = pending;
+                activeUsers = active.filter(u => u.status === 1);
+                deletedUsers = deleted;
+                filterPending();
+                filterActive();
+                filterDeleted();
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        // Filtering functions for each section
+        function filterPending() {
+            const nameFilter = document.getElementById('pendingNameFilter').value.toLowerCase();
+            const emailFilter = document.getElementById('pendingEmailFilter').value.toLowerCase();
+            const roleFilter = document.getElementById('pendingRoleFilter').value;
+            const filtered = pendingUsers.filter(u => {
+                return u.name.toLowerCase().includes(nameFilter) &&
+                       u.email.toLowerCase().includes(emailFilter) &&
+                       (roleFilter === '' || u.role === roleFilter);
+            });
+            renderPending(filtered);
+        }
+
+        function filterActive() {
+            const nameFilter = document.getElementById('activeNameFilter').value.toLowerCase();
+            const emailFilter = document.getElementById('activeEmailFilter').value.toLowerCase();
+            const roleFilter = document.getElementById('activeRoleFilter').value;
+            const filtered = activeUsers.filter(u => {
+                return u.name.toLowerCase().includes(nameFilter) &&
+                       u.email.toLowerCase().includes(emailFilter) &&
+                       (roleFilter === '' || u.role === roleFilter);
+            });
+            renderActive(filtered);
+        }
+
+        function filterDeleted() {
+            const nameFilter = document.getElementById('deletedNameFilter').value.toLowerCase();
+            const emailFilter = document.getElementById('deletedEmailFilter').value.toLowerCase();
+            const roleFilter = document.getElementById('deletedRoleFilter').value;
+            const filtered = deletedUsers.filter(u => {
+                return u.name.toLowerCase().includes(nameFilter) &&
+                       u.email.toLowerCase().includes(emailFilter) &&
+                       (roleFilter === '' || u.role === roleFilter);
+            });
+            renderDeleted(filtered);
+        }
+
+        // Render tables
+        function renderPending(users) {
+            const tbody = document.querySelector('#pendingTable tbody');
+            tbody.innerHTML = '';
+            users.forEach(u => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${u.user_id}</td>
+                    <td>${u.name}</td>
+                    <td>${u.email}</td>
+                    <td>${u.role}</td>
+                    <td>${new Date(u.created_at).toLocaleString()}</td>
+                    <td>
+                        <button class="approve-user" data-id="${u.user_id}" data-name="${u.name}">Approve</button>
+                        <button class="delete-user" data-id="${u.user_id}" data-name="${u.name}">Soft Delete</button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+            attachPendingEvents();
+        }
+
+        function renderActive(users) {
+            const tbody = document.querySelector('#activeTable tbody');
+            tbody.innerHTML = '';
+            users.forEach(u => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${u.user_id}</td>
+                    <td>${u.name}</td>
+                    <td>${u.email}</td>
+                    <td>${u.role}</td>
+                    <td>${new Date(u.created_at).toLocaleString()}</td>
+                    <td>
+                        <button class="delete-user" data-id="${u.user_id}" data-name="${u.name}">Soft Delete</button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+            attachActiveEvents();
+        }
+
+        function renderDeleted(users) {
+            const tbody = document.querySelector('#deletedTable tbody');
+            tbody.innerHTML = '';
+            users.forEach(u => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${u.user_id}</td>
+                    <td>${u.name}</td>
+                    <td>${u.email}</td>
+                    <td>${u.role}</td>
+                    <td>${new Date(u.deleted_at).toLocaleString()}</td>
+                    <td>
+                        <button class="restore-user" data-id="${u.user_id}" data-name="${u.name}">Restore</button>
+                        <button class="delete-permanent" data-id="${u.user_id}" data-name="${u.name}">Delete Permanently</button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+            attachDeletedEvents();
+        }
+
+        // Attach event listeners for action buttons
+        function attachPendingEvents() {
+            document.querySelectorAll('#pendingTable .approve-user').forEach(btn => {
+                btn.addEventListener('click', async (e) => {
+                    const userId = btn.dataset.id;
+                    const userName = btn.dataset.name;
+                    if (confirm(`Approve user "${userName}"?`)) {
+                        try {
+                            await apiFetch(`/users/approve/${userId}`, { method: 'PUT' });
+                            loadAll();
+                        } catch (err) {
+                            alert(err.message);
+                        }
+                    }
+                });
+            });
+            document.querySelectorAll('#pendingTable .delete-user').forEach(btn => {
+                btn.addEventListener('click', async (e) => {
+                    const userId = btn.dataset.id;
+                    const userName = btn.dataset.name;
+                    if (confirm(`Soft delete user "${userName}"? They will be moved to deleted section.`)) {
+                        try {
+                            await apiFetch(`/users/${userId}`, { method: 'DELETE' });
+                            loadAll();
+                        } catch (err) {
+                            alert(err.message);
+                        }
+                    }
+                });
+            });
+        }
+
+        function attachActiveEvents() {
+            document.querySelectorAll('#activeTable .delete-user').forEach(btn => {
+                btn.addEventListener('click', async (e) => {
+                    const userId = btn.dataset.id;
+                    const userName = btn.dataset.name;
+                    if (confirm(`Soft delete user "${userName}"? They will be moved to deleted section.`)) {
+                        try {
+                            await apiFetch(`/users/${userId}`, { method: 'DELETE' });
+                            loadAll();
+                        } catch (err) {
+                            alert(err.message);
+                        }
+                    }
+                });
+            });
+        }
+
+        function attachDeletedEvents() {
+            document.querySelectorAll('#deletedTable .restore-user').forEach(btn => {
+                btn.addEventListener('click', async (e) => {
+                    const userId = btn.dataset.id;
+                    const userName = btn.dataset.name;
+                    if (confirm(`Restore user "${userName}"?`)) {
+                        try {
+                            await apiFetch(`/users/restore/${userId}`, { method: 'PUT' });
+                            loadAll();
+                        } catch (err) {
+                            alert(err.message);
+                        }
+                    }
+                });
+            });
+            document.querySelectorAll('#deletedTable .delete-permanent').forEach(btn => {
+                btn.addEventListener('click', async (e) => {
+                    const userId = btn.dataset.id;
+                    const userName = btn.dataset.name;
+                    if (confirm(`⚠️ Permanently delete user "${userName}"? This will remove all associated records and cannot be undone!`)) {
+                        try {
+                            await apiFetch(`/users/permanent/${userId}`, { method: 'DELETE' });
+                            loadAll();
+                        } catch (err) {
+                            alert(err.message);
+                        }
+                    }
+                });
+            });
+        }
+
+        // Attach filter input listeners
+        document.getElementById('pendingNameFilter').addEventListener('input', filterPending);
+        document.getElementById('pendingEmailFilter').addEventListener('input', filterPending);
+        document.getElementById('pendingRoleFilter').addEventListener('change', filterPending);
+        document.getElementById('activeNameFilter').addEventListener('input', filterActive);
+        document.getElementById('activeEmailFilter').addEventListener('input', filterActive);
+        document.getElementById('activeRoleFilter').addEventListener('change', filterActive);
+        document.getElementById('deletedNameFilter').addEventListener('input', filterDeleted);
+        document.getElementById('deletedEmailFilter').addEventListener('input', filterDeleted);
+        document.getElementById('deletedRoleFilter').addEventListener('change', filterDeleted);
+
+        // Initial load
+        loadAll();
+    </script>
+    <script src="config.local.js"></script>
+    <script src="chatbot.js"></script>
+</body>
+</html>

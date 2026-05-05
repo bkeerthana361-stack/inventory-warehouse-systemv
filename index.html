@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Login - Warehouse System</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="login-page">
+    <!-- Login container (visible by default) -->
+    <div class="login-container" id="loginContainer">
+        <h2>Welcome Back</h2>
+        <p class="subtitle">Please sign in to continue</p>
+        <form id="loginForm">
+            <div class="input-group">
+                <input type="email" id="email" placeholder="Email" required>
+            </div>
+            <div class="input-group">
+                <input type="password" id="password" placeholder="Password" required>
+            </div>
+            <button type="submit" class="login-btn">Login</button>
+        </form>
+        <p id="error" class="error-message"></p>
+        <!-- Link to switch to registration form -->
+        <p class="toggle-link" onclick="showRegister()">Need an account? Request registration</p>
+    </div>
+
+    <!-- Registration container (hidden initially) -->
+    <div class="login-container" id="registerContainer" style="display:none;">
+        <h2>Request Account</h2>
+        <p class="subtitle">Submit your details for approval</p>
+        <form id="registerForm">
+            <div class="input-group">
+                <input type="text" id="regName" placeholder="Full Name" required>
+            </div>
+            <div class="input-group">
+                <input type="email" id="regEmail" placeholder="Email" required>
+            </div>
+            <div class="input-group">
+                <input type="password" id="regPassword" placeholder="Password" required>
+            </div>
+            <div class="input-group">
+                <select id="regRole" required>
+                    <option value="">Select Role</option>
+                    <option value="inventory_manager">Inventory Manager</option>
+                    <option value="warehouse_manager">Warehouse Manager</option>
+                    <option value="warehouse_staff">Warehouse Staff</option>
+                </select>
+            </div>
+            <button type="submit" class="login-btn">Submit Request</button>
+        </form>
+        <p id="regMessage" class="error-message"></p>
+        <p class="toggle-link" onclick="showLogin()">Back to Login</p>
+    </div>
+
+    <script src="common.js"></script>
+    <script>
+        // Toggle between login and registration forms
+        function showRegister() {
+            document.getElementById('loginContainer').style.display = 'none';
+            document.getElementById('registerContainer').style.display = 'block';
+        }
+        function showLogin() {
+            document.getElementById('registerContainer').style.display = 'none';
+            document.getElementById('loginContainer').style.display = 'block';
+        }
+
+        // Handle login form submission
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            try {
+                const data = await apiFetch('/auth/login', {
+                    method: 'POST',
+                    body: JSON.stringify({ email, password })
+                });
+                setAuth(data.token, data.user);
+                window.location.href = 'dashboard.html';
+            } catch (err) {
+                document.getElementById('error').textContent = err.message;
+            }
+        });
+
+        // Handle public registration request
+        document.getElementById('registerForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('regName').value;
+            const email = document.getElementById('regEmail').value;
+            const password = document.getElementById('regPassword').value;
+            const role = document.getElementById('regRole').value;
+            try {
+                const data = await apiFetch('/auth/request', {
+                    method: 'POST',
+                    body: JSON.stringify({ name, email, password, role })
+                });
+                document.getElementById('regMessage').style.color = 'green';
+                document.getElementById('regMessage').textContent = data.message;
+                document.getElementById('registerForm').reset();
+                setTimeout(showLogin, 2000);
+            } catch (err) {
+                document.getElementById('regMessage').style.color = '#e53e3e';
+                document.getElementById('regMessage').textContent = err.message;
+            }
+        });
+    </script>
+</body>
+</html>

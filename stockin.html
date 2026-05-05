@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Stock-In Requests - Warehouse System</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Navbar will be injected here -->
+    <div id="navbar"></div>
+
+    <div class="container">
+        <h2>Stock-In Requests</h2>
+
+        <!-- Create stock‑in request form – visible only to inventory manager or admin -->
+        <div id="createSection" style="display:none;">
+            <h3>New Stock-In Request</h3>
+            <form id="createForm">
+                <select id="productSelect" required></select>
+                <input type="number" id="reqQty" placeholder="Quantity" min="1" required>
+                <button type="submit">Create Request</button>
+            </form>
+        </div>
+
+        <!-- Table listing all stock‑in requests with status, creator, reviewer, etc. -->
+        <table id="requestTable">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Product</th>
+                    <th>Qty</th>
+                    <th>Status</th>
+                    <th>Created By</th>
+                    <th>Reviewer</th>
+                    <th>Reason</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+
+    <script src="common.js"></script>
+    <script>
+        const user = requireAuth();
+        // Determine permissions based on role
+        const isInvManager = ['admin', 'inventory_manager'].includes(user.role);
+        const isWhManager = ['admin', 'warehouse_manager'].includes(user.role);
+        if (isInvManager) document.getElementById('createSection').style.display = 'block';
+
+        // Populate product dropdown from API
+        async function loadProductsDropdown() {
+            try {
+                const products = await apiFetch('/products');
+                const select = document.getElementById('productSelect');
+                select.innerHTML = products.map(p => `<option value="${p.product_id}">${p.name}</option>`).join('');
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        // Handle creation of a new stock‑in request
+        document.getElementById('createForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const product_id = parseInt(document.getElementById('productSelect').value);
+            const requested_quantity = parseInt(document.getElementById('reqQty').value);
+            try {
+                await apiFetch('/stockin', {
+                    method: 'POST',
+                    body: JSON.stringify({ product_id, requested_quantity })
+                });
+                loadRequests();
+                e.target.reset();
+            } catch (err) {
+                alert(err.message);
+            }
+        });
+
+        // Load and display all stock‑in requests
+        async function loadRequests() {
+            try {
+                const requests = await apiFetch('/stockin');
+                const tbody = document.querySelector('#requestTable tbody');
+                tbody.innerHTML = '';
+                requests.forEach(r => {
+                    let actions = '';
+                    // Warehouse manager can approve/reject pending requests
+                    if (r.status === 'pending' && isWhManager) {
+                        actions = `<button onclick="approveRequest(${r.request_id})">Approve</button> <button onclick="rejectRequest(${r.request_id})">Reject</button>`;
+                    } 
+                    // Inventory manager can resubmit their own rejected requests
+                    else if (r.status === 'rejected' && isInvManager && r.created_by === user.user_id) {
+                        actions = `<button onclick="resubmitRequest(${r.request_id})">Resubmit</button>`;
+                    }
+                    const row = `<tr>
+                        <td>${r.request_id}</td>
+                        <td>${r.product_name}</td>
+                        <td>${r.requested_quantity}</td>
+                        <td>${r.status}</td>
+                        <td>${r.creator_name || ''}</td>
+                        <td>${r.reviewer_name || ''}</td>
+                        <td>${r.rejection_reason || ''}</td>
+                        <td>${actions}</td>
+                    </tr>`;
+                    tbody.insertAdjacentHTML('beforeend', row);
+                });
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        // Approve a request (warehouse manager)
+        window.approveRequest = async (id) => {
+            try {
+                await apiFetch(`/stockin/${id}/approve`, { method: 'PUT' });
+                loadRequests();
+            } catch (err) {
+                alert(err.message);
+            }
+        };
+
+        // Reject a request with a reason (warehouse manager)
+        window.rejectRequest = async (id) => {
+            const reason = prompt('Rejection reason:');
+            if (!reason) return;
+            try {
+                await apiFetch(`/stockin/${id}/reject`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ rejection_reason: reason })
+                });
+                loadRequests();
+            } catch (err) {
+                alert(err.message);
+            }
+        };
+
+        // Resubmit a rejected request with corrected quantity (inventory manager)
+        window.resubmitRequest = async (id) => {
+            const newQty = prompt('Enter corrected quantity:');
+            if (!newQty) return;
+            try {
+                await apiFetch(`/stockin/${id}/resubmit`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ requested_quantity: parseInt(newQty) })
+                });
+                loadRequests();
+            } catch (err) {
+                alert(err.message);
+            }
+        };
+
+        // Initial load
+        loadProductsDropdown();
+        loadRequests();
+    </script>
+    <script src="config.local.js"></script>
+    <script src="chatbot.js"></script>
+</body>
+</html>

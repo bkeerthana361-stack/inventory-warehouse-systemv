@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Tracking - Warehouse System</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Navbar will be injected here -->
+    <div id="navbar"></div>
+
+    <div class="container">
+        <h2>All Requests</h2>
+        <!-- Table showing combined history of stock‑in and stock‑out requests -->
+        <table id="trackTable">
+            <thead>
+                <tr>
+                    <th>Type</th>
+                    <th>ID</th>
+                    <th>Product</th>
+                    <th>Quantity</th>
+                    <th>Status</th>
+                    <th>Created By</th>
+                    <th>Reviewer</th>
+                    <th>Reason</th>
+                    <th>Created At</th>
+                    <th>Updated At</th>
+                    <th>Anomaly</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+
+    <script src="common.js"></script>
+    <script>
+        requireAuth(); // Ensure user is logged in
+
+        // Load both stock‑in and stock‑out requests, combine, sort by date, and display
+        // Cache anomaly data for badge display
+        let anomalyIds = new Set();
+
+        async function loadAnomalyIds() {
+            try {
+                const data = await apiFetch('/ml/anomalies');
+                if (data && data.anomalies) {
+                    data.anomalies.forEach(a => anomalyIds.add(a.request_id + '_out'));
+                }
+            } catch(e) {
+                // Silently fail - anomaly badges optional
+            }
+        }
+
+        async function loadTracking() {
+            await loadAnomalyIds();
+            try {
+                const [stockIn, stockOut] = await Promise.all([
+                    apiFetch('/stockin'),
+                    apiFetch('/stockout')
+                ]);
+                // Normalise both types into a common structure
+                const all = [
+                    ...stockIn.map(r => ({ 
+                        ...r, 
+                        type: 'Stock-In', 
+                        qty: r.requested_quantity, 
+                        date: r.created_at,
+                        updated: r.updated_at 
+                    })),
+                    ...stockOut.map(r => ({ 
+                        ...r, 
+                        type: 'Stock-Out', 
+                        qty: r.quantity, 
+                        date: r.timestamp,
+                        updated: r.timestamp
+                    }))
+                ].sort((a,b) => new Date(b.date) - new Date(a.date)); // newest first
+                
+                const tbody = document.querySelector('#trackTable tbody');
+                tbody.innerHTML = '';
+                
+                all.forEach(r => {
+                    // Display creator and reviewer as "Name (Role)" if role available
+                    const creatorDisplay = r.creator_name 
+                        ? (r.creator_role ? `${r.creator_name} (${r.creator_role})` : r.creator_name)
+                        : '';
+                    const reviewerDisplay = r.reviewer_name 
+                        ? (r.reviewer_role ? `${r.reviewer_name} (${r.reviewer_role})` : r.reviewer_name)
+                        : '';
+                    
+                    const anomalyKey = r.type === 'Stock-Out' ? r.request_id + '_out' : null;
+                    const isAnomaly = anomalyKey && anomalyIds.has(anomalyKey);
+                    const rowBg = isAnomaly ? 'background:#fff8f8;' : '';
+                    const row = `<tr style="${rowBg}">
+                        <td>${r.type}</td>
+                        <td>${r.request_id}</td>
+                        <td>${r.product_name}</td>
+                        <td>${r.qty}</td>
+                        <td>${r.status}</td>
+                        <td>${creatorDisplay}</td>
+                        <td>${reviewerDisplay}</td>
+                        <td>${r.rejection_reason || ''}</td>
+                        <td>${new Date(r.date).toLocaleString()}</td>
+                        <td>${r.updated ? new Date(r.updated).toLocaleString() : ''}</td>
+                        <td style="text-align:center;">${isAnomaly ? '<span style=\'background:#e74c3c; color:#fff; padding:2px 8px; border-radius:10px; font-size:0.75rem; font-weight:bold;\'>&#9888; ANOMALY</span>' : ''}</td>
+                    </tr>`;
+                    tbody.insertAdjacentHTML('beforeend', row);
+                });
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+        loadTracking();
+    </script>
+    <script src="config.local.js"></script>
+    <script src="chatbot.js"></script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+# Node dependencies — never commit, they're huge and platform-specific
+backend/node_modules/
+node_modules/
+npm-debug.log
+*.log
+
+# Environment secrets — NEVER commit, contains DB passwords and JWT secret
+backend/.env
+.env
+.env.local
+.env.production
+
+# Local-only frontend config (Groq API key) — NEVER commit
+config.local.js
+
+# Editor folders
+.vscode/
+.idea/
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Stray git binary that landed in the folder
+/git
+
+# Optional: SQL dumps with seed data — uncomment if you don't want to share
+# inventory_db.sql

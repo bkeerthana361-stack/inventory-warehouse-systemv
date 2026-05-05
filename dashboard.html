@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Dashboard - Warehouse System</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="navbar"></div>
+
+    <div class="container">
+        <h1>Dashboard</h1>
+
+        <div class="welcome-card">
+            <p>Welcome, <strong id="userName"></strong>!</p>
+            <p>Your role: <span class="role-badge" id="userRole"></span></p>
+            <p class="access-summary" id="accessSummary"></p>
+        </div>
+
+        <h2>Quick Access</h2>
+        <div class="cards" id="quickLinks"></div>
+
+        <!-- ═══════════════════════════════════════════════════════
+             SECTION: AI DEMAND FORECAST (Linear Regression)
+             Visible to: admin, warehouse_manager, inventory_manager
+             Student 1 (Haleema) & Student 4 (Nikhil)
+             ═══════════════════════════════════════════════════════ -->
+        <div id="forecastSection" style="display:none; margin-top:40px;">
+            <h2>&#128200; AI Demand Forecast <span style="font-size:0.7rem; background:#3498db; color:#fff; padding:3px 10px; border-radius:12px; vertical-align:middle;">Linear Regression</span></h2>
+            <p style="color:#555; margin-bottom:16px; font-style:italic;">
+                Predicts stock demand for the next 7 days per product using Linear Regression
+                trained on 90 days of historical stock-out transactions.
+                Evaluated using MAE (Mean Absolute Error) and RMSE (Root Mean Squared Error).
+            </p>
+            <button onclick="runDemandForecast()" id="forecastBtn">&#9654; Run Demand Forecast</button>
+            <span id="forecastTime" style="margin-left:12px; color:#888; font-size:0.85rem;"></span>
+            <div id="forecastResults" style="margin-top:20px;"></div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════════════
+             SECTION: ISOLATION FOREST ANOMALY DETECTION
+             Visible to: admin, warehouse_manager
+             Student 1 (Haleema) & Student 3 (Keerthana)
+             ═══════════════════════════════════════════════════════ -->
+        <div id="anomalySection" style="display:none; margin-top:40px;">
+            <h2>&#128269; AI Anomaly Detection <span style="font-size:0.7rem; background:#e74c3c; color:#fff; padding:3px 10px; border-radius:12px; vertical-align:middle;">Isolation Forest</span></h2>
+            <p style="color:#555; margin-bottom:16px; font-style:italic;">
+                Uses Isolation Forest ML algorithm to detect abnormal stock transactions.
+                Analyses transaction frequency, quantity z-score, user activity patterns,
+                and hour-of-day distribution. Reports Precision, Recall and False Positive Rate.
+            </p>
+            <button onclick="runMLAnomalies()" id="anomalyBtn">&#9654; Run Anomaly Detection</button>
+            <span id="anomalyScanTime" style="margin-left:12px; color:#888; font-size:0.85rem;"></span>
+            <div id="anomalyResults" style="margin-top:20px;"></div>
+        </div>
+    </div>
+
+    <script src="common.js"></script>
+    <script>
+        const user = requireAuth();
+        document.getElementById('userName').textContent = user.name;
+        document.getElementById('userRole').textContent = user.role.replace('_', ' ');
+
+        const roleDescriptions = {
+            admin: 'Full system access: manage users, products, stock, locations, and all requests.',
+            inventory_manager: 'Create products, manage stock-in requests, view inventory and tracking.',
+            warehouse_manager: 'Approve/reject stock-in/out requests, assign locations, view products and inventory.',
+            warehouse_staff: 'Create stock-out requests, view products, inventory and locations.'
+        };
+        document.getElementById('accessSummary').textContent = roleDescriptions[user.role] || '';
+
+        const roleLinks = {
+            admin: ['Products','Stock-In','Stock-Out','Locations','Tracking','Users'],
+            inventory_manager: ['Products','Stock-In','Tracking'],
+            warehouse_manager: ['Products','Stock-In','Stock-Out','Locations','Tracking'],
+            warehouse_staff: ['Products','Stock-Out','Locations','Tracking']
+        };
+        const pages = {
+            'Products':'products.html','Stock-In':'stockin.html','Stock-Out':'stockout.html',
+            'Locations':'locations.html','Tracking':'tracking.html','Users':'users.html'
+        };
+        const linksDiv = document.getElementById('quickLinks');
+        (roleLinks[user.role] || []).forEach(link => {
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.innerHTML = `<h3>${link}</h3><p>Manage ${link.toLowerCase()}</p><button onclick="window.location.href='${pages[link]}'">${'Go'}</button>`;
+            linksDiv.appendChild(card);
+        });
+
+        // Show sections based on role
+        if (['admin','warehouse_manager','inventory_manager'].includes(user.role)) {
+            document.getElementById('forecastSection').style.display = 'block';
+        }
+        if (['admin','warehouse_manager'].includes(user.role)) {
+            document.getElementById('anomalySection').style.display = 'block';
+        }
+
+        // ── DEMAND FORECAST ─────────────────────────────────────────────
+        async function runDemandForecast() {
+            const btn = document.getElementById('forecastBtn');
+            const resultsDiv = document.getElementById('forecastResults');
+            const timeSpan = document.getElementById('forecastTime');
+            btn.disabled = true; btn.textContent = 'Running Linear Regression...';
+            resultsDiv.innerHTML = '<p style="color:#888;">Training model on historical data...</p>';
+            try {
+                const data = await apiFetch('/ml/demand-forecast');
+                timeSpan.textContent = 'Generated: ' + new Date(data.generated_at).toLocaleString();
+
+                if (!data.forecasts || data.forecasts.length === 0) {
+                    resultsDiv.innerHTML = '<p class="error">Not enough historical data to forecast. Need at least 3 data points per product.</p>';
+                    return;
+                }
+
+                const trendIcon = t => t==='increasing'?'&#8593;&#128308;' : t==='decreasing'?'&#8595;&#128994;' : '&#8594;&#128992;';
+
+                let html = `
+                <div style="background:#f0f7ff; border:1px solid #3498db; border-radius:8px; padding:16px; margin-bottom:20px;">
+                    <strong>&#129302; Model:</strong> Simple Linear Regression &nbsp;|&nbsp;
+                    <strong>Products Forecasted:</strong> ${data.products_forecasted} &nbsp;|&nbsp;
+                    <strong>Trained on:</strong> ${data.trained_on} transactions &nbsp;|&nbsp;
+                    <strong style="color:#e74c3c;">Overall MAE: ${data.overall_mae}</strong> &nbsp;|&nbsp;
+                    <strong style="color:#e74c3c;">Overall RMSE: ${data.overall_rmse}</strong>
+                    <br><small style="color:#666; margin-top:6px; display:block;">MAE = Mean Absolute Error &nbsp;|&nbsp; RMSE = Root Mean Squared Error &nbsp;|&nbsp; Lower values = better accuracy</small>
+                </div>
+                <div style="overflow-x:auto;">
+                <table style="width:100%; border-collapse:collapse; font-size:0.88rem;">
+                    <thead>
+                        <tr style="background:#2c3e50; color:#fff;">
+                            <th style="padding:10px; text-align:left;">Product</th>
+                            <th style="padding:10px; text-align:center;">Avg Daily Demand</th>
+                            <th style="padding:10px; text-align:center;">Predicted Next 7 Days</th>
+                            <th style="padding:10px; text-align:center;">Trend</th>
+                            <th style="padding:10px; text-align:center;">MAE</th>
+                            <th style="padding:10px; text-align:center;">RMSE</th>
+                            <th style="padding:10px; text-align:center;">Data Points</th>
+                        </tr>
+                    </thead>
+                    <tbody>`;
+
+                data.forecasts.slice(0, 20).forEach((f, idx) => {
+                    const bg = idx % 2 === 0 ? '#fff' : '#f9f9f9';
+                    html += `<tr style="background:${bg};">
+                        <td style="padding:8px 10px; font-weight:600;">${f.product_name}</td>
+                        <td style="padding:8px 10px; text-align:center;">${f.avg_daily_demand}</td>
+                        <td style="padding:8px 10px; text-align:center; font-weight:bold; color:#2c3e50;">${f.predicted_next_7_days_total}</td>
+                        <td style="padding:8px 10px; text-align:center;">${trendIcon(f.trend)} ${f.trend}</td>
+                        <td style="padding:8px 10px; text-align:center; color:#e67e22;">${f.mae}</td>
+                        <td style="padding:8px 10px; text-align:center; color:#e74c3c;">${f.rmse}</td>
+                        <td style="padding:8px 10px; text-align:center; color:#888;">${f.data_points_used}</td>
+                    </tr>`;
+                });
+
+                html += `</tbody></table></div>`;
+                if (data.forecasts.length > 20) {
+                    html += `<p style="color:#888; font-size:0.85rem; margin-top:8px;">Showing top 20 of ${data.forecasts.length} products by predicted demand.</p>`;
+                }
+                resultsDiv.innerHTML = html;
+            } catch(err) {
+                resultsDiv.innerHTML = '<p class="error">Forecast failed: ' + err.message + '</p>';
+            } finally {
+                btn.disabled = false; btn.textContent = '&#9654; Run Demand Forecast';
+            }
+        }
+
+        // ── ISOLATION FOREST ANOMALY DETECTION ──────────────────────────
+        async function runMLAnomalies() {
+            const btn = document.getElementById('anomalyBtn');
+            const resultsDiv = document.getElementById('anomalyResults');
+            const timeSpan = document.getElementById('anomalyScanTime');
+            btn.disabled = true; btn.textContent = 'Running Isolation Forest...';
+            resultsDiv.innerHTML = '<p style="color:#888;">Building isolation trees and scoring transactions...</p>';
+            try {
+                const data = await apiFetch('/ml/anomalies');
+                timeSpan.textContent = 'Scanned: ' + new Date(data.generated_at).toLocaleString();
+                const m = data.metrics;
+
+                let html = `
+                <div style="background:#fff3f3; border:1px solid #e74c3c; border-radius:8px; padding:16px; margin-bottom:20px;">
+                    <strong>&#129302; Model:</strong> Isolation Forest &nbsp;|&nbsp;
+                    <strong>Transactions Analysed:</strong> ${data.total_transactions} &nbsp;|&nbsp;
+                    <strong>Anomalies Detected:</strong> ${data.total_anomalies} &nbsp;|&nbsp;
+                    <strong>Threshold:</strong> ${data.threshold_used}
+                    <br><br>
+                    <span style="background:#e74c3c; color:#fff; padding:4px 12px; border-radius:12px; font-size:0.85rem; margin-right:8px;">Precision: ${m.precision}</span>
+                    <span style="background:#e67e22; color:#fff; padding:4px 12px; border-radius:12px; font-size:0.85rem; margin-right:8px;">Recall: ${m.recall}</span>
+                    <span style="background:#8e44ad; color:#fff; padding:4px 12px; border-radius:12px; font-size:0.85rem; margin-right:8px;">False Positive Rate: ${m.false_positive_rate}</span>
+                    <br><small style="color:#666; margin-top:8px; display:block;">TP: ${m.true_positives} &nbsp;|&nbsp; FP: ${m.false_positives} &nbsp;|&nbsp; FN: ${m.false_negatives} &nbsp;|&nbsp; TN: ${m.true_negatives}</small>
+                    <small style="color:#666;">Features: Transaction quantity z-score, daily frequency z-score, user repeat rate, hour-of-day deviation</small>
+                </div>`;
+
+                if (data.anomalies.length === 0) {
+                    html += '<p style="color:green; font-weight:600;">&#10003; No anomalous transactions detected.\</p>';
+                } else {
+                    html += `<p style="font-weight:600; margin-bottom:12px;">Top ${data.anomalies.length} Anomalous Transactions:</p>
+                    <div style="overflow-x:auto;">
+                    <table style="width:100%; border-collapse:collapse; font-size:0.85rem;">
+                        <thead>
+                            <tr style="background:#2c3e50; color:#fff;">
+                                <th style="padding:8px;">ID</th>
+                                <th style="padding:8px;">Product</th>
+                                <th style="padding:8px;">Qty</th>
+                                <th style="padding:8px;">User</th>
+                                <th style="padding:8px;">Status</th>
+                                <th style="padding:8px;">Anomaly Score</th>
+                                <th style="padding:8px;">Timestamp</th>
+                            </tr>
+                        </thead><tbody>`;
+                    data.anomalies.forEach((a, idx) => {
+                        const scoreColor = a.anomaly_score > 0.75 ? '#e74c3c' : a.anomaly_score > 0.65 ? '#e67e22' : '#f39c12';
+                        const bg = idx % 2 === 0 ? '#fff' : '#fdf0f0';
+                        html += `<tr style="background:${bg};">
+                            <td style="padding:7px; text-align:center;">${a.request_id}</td>
+                            <td style="padding:7px;">${a.product_name}</td>
+                            <td style="padding:7px; text-align:center; font-weight:bold;">${a.quantity}</td>
+                            <td style="padding:7px;">${a.user_name}</td>
+                            <td style="padding:7px; text-align:center;">${a.status}</td>
+                            <td style="padding:7px; text-align:center; font-weight:bold; color:${scoreColor};">${a.anomaly_score}</td>
+                            <td style="padding:7px; font-size:0.8rem;">${new Date(a.timestamp).toLocaleString()}</td>
+                        </tr>`;
+                    });
+                    html += '</tbody></table></div>';
+                }
+                resultsDiv.innerHTML = html;
+            } catch(err) {
+                resultsDiv.innerHTML = '<p class="error">Anomaly detection failed: ' + err.message + '</p>';
+            } finally {
+                btn.disabled = false; btn.textContent = '&#9654; Run Anomaly Detection';
+            }
+        }
+    </script>
+    <script src="config.local.js"></script>
+    <script src="chatbot.js"></script>
+</body>
+</html>

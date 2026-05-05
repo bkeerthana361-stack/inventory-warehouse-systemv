@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Stock-Out Requests - Warehouse System</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Navbar will be injected here -->
+    <div id="navbar"></div>
+
+    <div class="container">
+        <h2>Stock-Out Requests</h2>
+
+        <!-- Create stock‑out request form – visible only to warehouse staff or admin -->
+        <div id="createSection" style="display:none;">
+            <h3>New Stock-Out Request</h3>
+            <form id="createForm">
+                <select id="productSelect" required></select>
+                <input type="number" id="reqQty" placeholder="Quantity" min="1" required>
+                <button type="submit">Create Request</button>
+            </form>
+        </div>
+
+        <!-- Table listing all stock‑out requests -->
+        <table id="requestTable">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Product</th>
+                    <th>Qty</th>
+                    <th>Status</th>
+                    <th>Created By</th>
+                    <th>Reviewer</th>
+                    <th>Reason</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+
+    <script src="common.js"></script>
+    <script>
+        const user = requireAuth();
+        // Determine permissions
+        const isStaff = ['admin', 'warehouse_staff'].includes(user.role);
+        const isManager = ['admin', 'warehouse_manager'].includes(user.role);
+        if (isStaff) document.getElementById('createSection').style.display = 'block';
+
+        // Populate product dropdown
+        async function loadProductsDropdown() {
+            try {
+                const products = await apiFetch('/products');
+                const select = document.getElementById('productSelect');
+                select.innerHTML = products.map(p => `<option value="${p.product_id}">${p.name}</option>`).join('');
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        // Create new stock‑out request
+        document.getElementById('createForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const product_id = parseInt(document.getElementById('productSelect').value);
+            const quantity = parseInt(document.getElementById('reqQty').value);
+            try {
+                await apiFetch('/stockout', {
+                    method: 'POST',
+                    body: JSON.stringify({ product_id, quantity })
+                });
+                loadRequests();
+                e.target.reset();
+            } catch (err) {
+                alert(err.message);
+            }
+        });
+
+        // Load all stock‑out requests
+        async function loadRequests() {
+            try {
+                const requests = await apiFetch('/stockout');
+                const tbody = document.querySelector('#requestTable tbody');
+                tbody.innerHTML = '';
+                requests.forEach(r => {
+                    let actions = '';
+                    // Warehouse manager can approve/reject pending requests
+                    if (r.status === 'pending' && isManager) {
+                        actions = `<button onclick="approveRequest(${r.request_id})">Approve</button> <button onclick="rejectRequest(${r.request_id})">Reject</button>`;
+                    }
+                    const row = `<tr>
+                        <td>${r.request_id}</td>
+                        <td>${r.product_name}</td>
+                        <td>${r.quantity}</td>
+                        <td>${r.status}</td>
+                        <td>${r.creator_name || ''}</td>
+                        <td>${r.reviewer_name || ''}</td>
+                        <td>${r.rejection_reason || ''}</td>
+                        <td>${actions}</td>
+                    </tr>`;
+                    tbody.insertAdjacentHTML('beforeend', row);
+                });
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        // Approve a request – deducts inventory
+        window.approveRequest = async (id) => {
+            try {
+                await apiFetch(`/stockout/${id}/approve`, { method: 'PUT' });
+                loadRequests();
+            } catch (err) {
+                alert(err.message);
+            }
+        };
+
+        // Reject a request with a reason
+        window.rejectRequest = async (id) => {
+            const reason = prompt('Rejection reason:');
+            if (!reason) return;
+            try {
+                await apiFetch(`/stockout/${id}/reject`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ rejection_reason: reason })
+                });
+                loadRequests();
+            } catch (err) {
+                alert(err.message);
+            }
+        };
+
+        loadProductsDropdown();
+        loadRequests();
+    </script>
+    <script src="config.local.js"></script>
+    <script src="chatbot.js"></script>
+</body>
+</html>

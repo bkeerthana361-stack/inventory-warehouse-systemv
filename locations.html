@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Locations - Warehouse System</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Navbar will be injected here -->
+    <div id="navbar"></div>
+
+    <div class="container">
+        <h2>Warehouse Locations</h2>
+
+        <!-- Add Location form – visible only to warehouse managers and admin -->
+        <div id="locationControls" style="display:none;">
+            <h3>Add Location</h3>
+            <form id="locationForm">
+                <input type="text" id="zone" placeholder="Zone" required>
+                <input type="text" id="section" placeholder="Section" required>
+                <input type="text" id="rack" placeholder="Rack" required>
+                <button type="submit">Add</button>
+            </form>
+        </div>
+
+        <h3>Existing Locations</h3>
+        <table id="locationTable">
+            <thead>
+                <tr><th>ID</th><th>Zone</th><th>Section</th><th>Rack</th><th>Actions</th></tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+
+        <h3>Assign Product to Location</h3>
+        <!-- Assignment form – visible only to warehouse managers and admin -->
+        <div id="assignSection" style="display:none;">
+            <form id="assignForm">
+                <select id="prodSelect" required></select>
+                <select id="locSelect" required></select>
+                <button type="submit">Assign</button>
+            </form>
+        </div>
+
+        <h3>Current Assignments</h3>
+        <table id="assignTable">
+            <thead>
+                <tr><th>Product</th><th>Location</th><th>Actions</th></tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+
+        <!-- ═══════════════════════════════════════════════════════
+             SECTION: AI LOCATION UTILISATION INTELLIGENCE
+             Visible to: admin, warehouse_manager
+             Student 2 (Pradesh)
+             ═══════════════════════════════════════════════════════ -->
+        <div id="utilisationSection" style="display:none; margin-top:40px;">
+            <h2>&#128230; Location Intelligence <span style="font-size:0.7rem; background:#27ae60; color:#fff; padding:3px 10px; border-radius:12px; vertical-align:middle;">ML Utilisation Model</span></h2>
+            <p style="color:#555; margin-bottom:16px; font-style:italic;">
+                A lightweight ML model analyses product count, total stock volume, and retrieval
+                frequency per location. Scores each location 0–100 and classifies as
+                Overloaded / Normal / Underutilised. Fires smart alerts at threshold boundaries.
+            </p>
+            <button onclick="runLocationIntelligence()" id="utilisationBtn">&#9654; Analyse Location Utilisation</button>
+            <span id="utilisationTime" style="margin-left:12px; color:#888; font-size:0.85rem;"></span>
+            <div id="utilisationResults" style="margin-top:20px;"></div>
+        </div>
+    </div>
+
+    <script src="common.js"></script>
+    <script>
+        const user = requireAuth();
+        // Only admin or warehouse manager can add locations and assign products
+        const canManage = ['admin', 'warehouse_manager'].includes(user.role);
+        if (canManage) {
+            document.getElementById('locationControls').style.display = 'block';
+            document.getElementById('assignSection').style.display = 'block';
+        }
+
+        // Add location handler
+        document.getElementById('locationForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const zone = document.getElementById('zone').value;
+            const section = document.getElementById('section').value;
+            const rack = document.getElementById('rack').value;
+            try {
+                await apiFetch('/locations', {
+                    method: 'POST',
+                    body: JSON.stringify({ zone, section, rack })
+                });
+                loadLocations();
+                loadDropdowns();
+                e.target.reset();
+            } catch (err) {
+                alert(err.message);
+            }
+        });
+
+        // Load all locations and display in table
+        async function loadLocations() {
+            try {
+                const locations = await apiFetch('/locations');
+                const tbody = document.querySelector('#locationTable tbody');
+                tbody.innerHTML = '';
+                locations.forEach(l => {
+                    const row = `<tr>
+                        <td>${l.location_id}</td>
+                        <td>${l.zone}</td>
+                        <td>${l.section}</td>
+                        <td>${l.rack}</td>
+                        <td>${canManage ? `<button onclick="deleteLocation(${l.location_id})">Delete</button>` : ''}</td>
+                    </tr>`;
+                    tbody.insertAdjacentHTML('beforeend', row);
+                });
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        // Delete a location (if no foreign key conflict)
+        window.deleteLocation = async (id) => {
+            try {
+                await apiFetch(`/locations/${id}`, { method: 'DELETE' });
+                loadLocations();
+                loadDropdowns();
+                loadAssignments();
+            } catch (err) {
+                alert(err.message);
+            }
+        };
+
+        // Populate dropdowns for product and location selection
+        async function loadDropdowns() {
+            try {
+                const [products, locations] = await Promise.all([
+                    apiFetch('/products'),
+                    apiFetch('/locations')
+                ]);
+                // Only show products that have approved stock (quantity > 0)
+                const productsWithStock = products.filter(p => p.quantity > 0);
+                document.getElementById('prodSelect').innerHTML = productsWithStock.map(p => `<option value="${p.product_id}">${p.name}</option>`).join('');
+                document.getElementById('locSelect').innerHTML = locations.map(l => `<option value="${l.location_id}">${l.zone}-${l.section}-${l.rack}</option>`).join('');
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        // Assign product to location
+        document.getElementById('assignForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const product_id = parseInt(document.getElementById('prodSelect').value);
+            const location_id = parseInt(document.getElementById('locSelect').value);
+            try {
+                await apiFetch('/product-locations', {
+                    method: 'POST',
+                    body: JSON.stringify({ product_id, location_id })
+                });
+                loadAssignments();
+            } catch (err) {
+                alert(err.message);
+            }
+        });
+
+        // Load all product-location assignments
+        async function loadAssignments() {
+            try {
+                const assignments = await apiFetch('/product-locations');
+                const tbody = document.querySelector('#assignTable tbody');
+                tbody.innerHTML = '';
+                assignments.forEach(a => {
+                    const row = `<tr>
+                        <td>${a.product_name}</td>
+                        <td>${a.zone}-${a.section}-${a.rack}</td>
+                        <td>${canManage ? `<button onclick="deleteAssignment(${a.id})">Remove</button>` : ''}</td>
+                    </tr>`;
+                    tbody.insertAdjacentHTML('beforeend', row);
+                });
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        // Remove a product-location assignment
+        window.deleteAssignment = async (id) => {
+            try {
+                await apiFetch(`/product-locations/${id}`, { method: 'DELETE' });
+                loadAssignments();
+            } catch (err) {
+                alert(err.message);
+            }
+        };
+
+        // Initial load
+        loadLocations();
+        loadDropdowns();
+        loadAssignments();
+
+        // Show utilisation section for admin and warehouse_manager
+        if (canManage) {
+            document.getElementById('utilisationSection').style.display = 'block';
+        }
+
+        async function runLocationIntelligence() {
+            const btn = document.getElementById('utilisationBtn');
+            const resultsDiv = document.getElementById('utilisationResults');
+            const timeSpan = document.getElementById('utilisationTime');
+            btn.disabled = true;
+            btn.textContent = 'Analysing...';
+            resultsDiv.innerHTML = '<p style="color:#888;">Scoring locations...</p>';
+            try {
+                const data = await apiFetch('/ml/location-utilisation');
+                timeSpan.textContent = 'Generated: ' + new Date(data.generated_at).toLocaleString();
+                const s = data.summary;
+
+                let html = `
+                <div style="background:#f0fff4; border:1px solid #27ae60; border-radius:8px; padding:16px; margin-bottom:20px;">
+                    <strong>&#129302; Model:</strong> ${data.model} &nbsp;|&nbsp;
+                    <strong>Locations Scored:</strong> ${s.total}
+                    <br><br>
+                    <span style="background:#e74c3c; color:#fff; padding:4px 12px; border-radius:12px; font-size:0.85rem; margin-right:8px;">&#128308; Overloaded: ${s.overloaded}</span>
+                    <span style="background:#27ae60; color:#fff; padding:4px 12px; border-radius:12px; font-size:0.85rem; margin-right:8px;">&#128994; Normal: ${s.normal}</span>
+                    <span style="background:#f39c12; color:#fff; padding:4px 12px; border-radius:12px; font-size:0.85rem; margin-right:8px;">&#128992; Underutilised: ${s.underutilised}</span>
+                    <span style="background:#3498db; color:#fff; padding:4px 12px; border-radius:12px; font-size:0.85rem;">Classification Accuracy: ${(s.classification_accuracy * 100).toFixed(1)}%</span>
+                    <br><small style="color:#666; margin-top:8px; display:block;">Weights: Product Count 40% | Stock Volume 35% | Retrieval Frequency 25%</small>
+                </div>`;
+
+                // Show alerts first
+                if (data.alerts && data.alerts.length > 0) {
+                    html += '<div style="margin-bottom:20px;">';
+                    data.alerts.forEach(alert => {
+                        const color = alert.severity === 'high' ? '#e74c3c' : '#f39c12';
+                        const bg    = alert.severity === 'high' ? '#fdecea' : '#fefce8';
+                        html += `<div style="border-left:5px solid ${color}; background:${bg}; padding:10px 14px; border-radius:6px; margin-bottom:8px;">
+                            <strong style="color:${color};">&#9888; ${alert.severity.toUpperCase()} ALERT:</strong>
+                            <span style="margin-left:8px;">${alert.message}</span>
+                        </div>`;
+                    });
+                    html += '</div>';
+                }
+
+                // Location table
+                html += `<div style="overflow-x:auto;">
+                <table style="width:100%; border-collapse:collapse; font-size:0.88rem;">
+                    <thead>
+                        <tr style="background:#2c3e50; color:#fff;">
+                            <th style="padding:10px; text-align:left;">Location</th>
+                            <th style="padding:10px; text-align:center;">Products</th>
+                            <th style="padding:10px; text-align:center;">Stock Volume</th>
+                            <th style="padding:10px; text-align:center;">Retrievals</th>
+                            <th style="padding:10px; text-align:center;">Utilisation Score</th>
+                            <th style="padding:10px; text-align:center;">Classification</th>
+                        </tr>
+                    </thead><tbody>`;
+
+                data.locations.forEach((loc, idx) => {
+                    const classColor = loc.classification === 'overloaded' ? '#e74c3c'
+                                     : loc.classification === 'underutilised' ? '#f39c12' : '#27ae60';
+                    const classBg   = loc.classification === 'overloaded' ? '#fdecea'
+                                     : loc.classification === 'underutilised' ? '#fefce8' : '#f0fff4';
+                    const bg = idx % 2 === 0 ? '#fff' : '#f9f9f9';
+                    const barWidth = Math.max(2, loc.utilisation_score);
+                    html += `<tr style="background:${bg};">
+                        <td style="padding:8px 10px; font-weight:600;">Zone ${loc.label}</td>
+                        <td style="padding:8px 10px; text-align:center;">${loc.features.product_count}</td>
+                        <td style="padding:8px 10px; text-align:center;">${loc.features.total_stock_volume}</td>
+                        <td style="padding:8px 10px; text-align:center;">${loc.features.retrieval_frequency}</td>
+                        <td style="padding:8px 10px; text-align:center;">
+                            <div style="background:#eee; border-radius:4px; height:16px; width:100%; position:relative;">
+                                <div style="background:${classColor}; width:${barWidth}%; height:100%; border-radius:4px;"></div>
+                                <span style="position:absolute; top:0; left:50%; transform:translateX(-50%); font-size:0.75rem; line-height:16px; font-weight:bold;">${loc.utilisation_score}%</span>
+                            </div>
+                        </td>
+                        <td style="padding:8px 10px; text-align:center;">
+                            <span style="background:${classBg}; color:${classColor}; border:1px solid ${classColor}; padding:3px 10px; border-radius:12px; font-size:0.8rem; font-weight:600; text-transform:capitalize;">${loc.classification}</span>
+                        </td>
+                    </tr>`;
+                });
+
+                html += '</tbody></table></div>';
+                resultsDiv.innerHTML = html;
+            } catch(err) {
+                resultsDiv.innerHTML = '<p class="error">Location analysis failed: ' + err.message + '</p>';
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '&#9654; Analyse Location Utilisation';
+            }
+        }
+
+    </script>
+    <script src="config.local.js"></script>
+    <script src="chatbot.js"></script>
+</body>
+</html>

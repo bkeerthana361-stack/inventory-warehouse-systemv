@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Products - Warehouse System</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .search-box {
+            margin-bottom: 20px;
+        }
+        .search-box input {
+            padding: 8px;
+            width: 300px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navbar will be injected here -->
+    <div id="navbar"></div>
+
+    <div class="container">
+        <h2>Product List</h2>
+
+        <!-- Create Product form – visible only to admin or inventory manager -->
+        <div id="productControls" style="display:none;">
+            <h3>Create Product</h3>
+            <form id="productForm">
+                <input type="text" id="prodName" placeholder="Name" required>
+                <input type="text" id="prodDesc" placeholder="Description" required>
+                <input type="text" id="prodCat" placeholder="Category" required>
+                <input type="number" id="prodQty" placeholder="Initial Quantity" min="1" required>
+                <button type="submit">Create</button>
+            </form>
+        </div>
+
+        <!-- Search filter for product name -->
+        <div class="search-box">
+            <input type="text" id="productSearch" placeholder="Search by product name...">
+        </div>
+
+        <!-- Products table -->
+        <table id="productTable">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Description</th>
+                    <th>Category</th>
+                    <th>Approved Stock</th>
+                    <th>Created By</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+
+    <script src="common.js"></script>
+    <script>
+        const user = requireAuth();
+        // Only admin or inventory manager can edit/delete products
+        const canEdit = ['admin', 'inventory_manager'].includes(user.role);
+        if (canEdit) document.getElementById('productControls').style.display = 'block';
+
+        let allProducts = [];
+
+        // Create product handler
+        document.getElementById('productForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('prodName').value;
+            const description = document.getElementById('prodDesc').value;
+            const category = document.getElementById('prodCat').value;
+            const initial_quantity = parseInt(document.getElementById('prodQty').value);
+            try {
+                await apiFetch('/products', {
+                    method: 'POST',
+                    body: JSON.stringify({ name, description, category, initial_quantity })
+                });
+                loadProducts();
+                e.target.reset();
+            } catch (err) {
+                alert(err.message);
+            }
+        });
+
+        // Load all products from API
+        async function loadProducts() {
+            try {
+                allProducts = await apiFetch('/products');
+                filterProducts();
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        // Filter products based on search input
+        function filterProducts() {
+            const searchTerm = document.getElementById('productSearch').value.toLowerCase();
+            const filtered = allProducts.filter(p => p.name.toLowerCase().includes(searchTerm));
+            renderProducts(filtered);
+        }
+
+        // Render products into the table
+        function renderProducts(products) {
+            const tbody = document.querySelector('#productTable tbody');
+            tbody.innerHTML = '';
+            products.forEach(p => {
+                // Show creator name with role in parentheses if available
+                const creatorDisplay = p.created_by_name 
+                    ? (p.created_by_role ? `${p.created_by_name} (${p.created_by_role})` : p.created_by_name)
+                    : 'Unknown';
+                const row = `<tr>
+                    <td>${p.product_id}</td>
+                    <td>${p.name}</td>
+                    <td>${p.description}</td>
+                    <td>${p.category}</td>
+                    <td>${p.quantity || 0}</td>
+                    <td>${creatorDisplay}</td>
+                    <td>${canEdit ? `<button onclick="editProduct(${p.product_id})">Edit</button> <button onclick="deleteProduct(${p.product_id})">Delete</button>` : ''}</td>
+                </tr>`;
+                tbody.insertAdjacentHTML('beforeend', row);
+            });
+        }
+
+        // Edit product (simple name update)
+        window.editProduct = async (id) => {
+            const newName = prompt('New name:');
+            if (!newName) return;
+            try {
+                await apiFetch(`/products/${id}`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ name: newName, description: '', category: '' })
+                });
+                loadProducts();
+            } catch (err) {
+                alert(err.message);
+            }
+        };
+
+        // Delete product (with confirmation)
+        window.deleteProduct = async (id) => {
+            if (!confirm('Delete product?')) return;
+            try {
+                await apiFetch(`/products/${id}`, { method: 'DELETE' });
+                loadProducts();
+            } catch (err) {
+                alert(err.message);
+            }
+        };
+
+        // Listen for search input changes
+        document.getElementById('productSearch').addEventListener('input', filterProducts);
+
+        // Initial load
+        loadProducts();
+    </script>
+    <script src="config.local.js"></script>
+    <script src="chatbot.js"></script>
+</body>
+</html>
