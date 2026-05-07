@@ -1,49 +1,46 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>User Management - Warehouse System</title>
+    <title>Stockwise AI — Users</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <style>
         .filters {
             display: flex;
-            gap: 15px;
-            margin: 15px 0;
+            gap: 12px;
+            margin: 14px 0 18px;
             align-items: center;
             flex-wrap: wrap;
+            padding: 12px 14px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
         }
         .filter-group {
             display: flex;
             align-items: center;
-            gap: 5px;
+            gap: 8px;
         }
         .filter-group label {
-            font-weight: 600;
+            font-weight: 500;
+            color: var(--text-muted);
+            font-size: 0.85rem;
         }
-        .filter-group input, .filter-group select {
-            padding: 6px;
-            border: 1px solid #ccc;
-            border-radius: 4px;
-        }
+        .filter-group input, .filter-group select { margin: 0; }
         .section {
-            margin-top: 30px;
-            border-top: 2px solid #ddd;
-            padding-top: 20px;
+            margin-top: 32px;
+            padding-top: 22px;
+            border-top: 1px solid var(--border-subtle);
         }
-        .section h3 {
-            margin-top: 0;
-        }
-        .restore-btn {
-            background: #28a745;
-        }
-        .restore-btn:hover {
-            background: #218838;
-        }
-        .delete-permanent {
-            background: #dc3545;
-        }
-        .delete-permanent:hover {
-            background: #c82333;
-        }
+        .section h3 { margin-top: 0; }
+        .restore-btn { background: var(--grad-success); }
+        .restore-btn:hover { box-shadow: 0 0 18px rgba(16,185,129,0.4); }
+        .delete-permanent { background: var(--grad-danger); }
+        .delete-permanent:hover { box-shadow: 0 0 18px rgba(244,63,94,0.4); }
     </style>
 </head>
 <body>

@@ -1,54 +1,76 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <title>Login - Warehouse System</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stockwise AI — Sign in</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body class="login-page">
-    <!-- Login container (visible by default) -->
-    <div class="login-container" id="loginContainer">
-        <h2>Welcome Back</h2>
-        <p class="subtitle">Please sign in to continue</p>
-        <form id="loginForm">
-            <div class="input-group">
-                <input type="email" id="email" placeholder="Email" required>
-            </div>
-            <div class="input-group">
-                <input type="password" id="password" placeholder="Password" required>
-            </div>
-            <button type="submit" class="login-btn">Login</button>
-        </form>
-        <p id="error" class="error-message"></p>
-        <!-- Link to switch to registration form -->
-        <p class="toggle-link" onclick="showRegister()">Need an account? Request registration</p>
-    </div>
 
-    <!-- Registration container (hidden initially) -->
-    <div class="login-container" id="registerContainer" style="display:none;">
-        <h2>Request Account</h2>
-        <p class="subtitle">Submit your details for approval</p>
-        <form id="registerForm">
-            <div class="input-group">
-                <input type="text" id="regName" placeholder="Full Name" required>
+    <!-- ── Brand mark + tagline above the card ─────────────────────── -->
+    <div style="position:relative; z-index:1;">
+
+        <div class="login-brand">
+            <div class="brand-mark">✦</div>
+            <div class="brand-name">Stockwise AI</div>
+            <div class="brand-tagline">AI-powered inventory & warehouse intelligence</div>
+        </div>
+
+        <!-- ── Login card (visible by default) ──────────────────────── -->
+        <div class="login-container" id="loginContainer">
+            <h2>Welcome back</h2>
+            <p class="subtitle">Sign in to your workspace</p>
+            <form id="loginForm" autocomplete="on">
+                <div class="input-group">
+                    <input type="email" id="email" placeholder="you@company.com" required autocomplete="email">
+                </div>
+                <div class="input-group">
+                    <input type="password" id="password" placeholder="Password" required autocomplete="current-password">
+                </div>
+                <button type="submit" class="login-btn">Sign in</button>
+            </form>
+            <p id="error" class="error-message"></p>
+            <p class="toggle-link" onclick="showRegister()">Need an account? Request access</p>
+
+            <!-- Tiny "AI inside" footer for LinkedIn demo -->
+            <div style="margin-top:24px; padding-top:18px; border-top:1px solid var(--border-subtle); font-size:0.75rem; color:var(--text-faint); display:flex; align-items:center; justify-content:center; gap:8px;">
+                <span class="badge-ai" style="font-size:0.65rem;">Powered by ML</span>
+                <span>Linear Regression · Isolation Forest · Smart Anomalies</span>
             </div>
-            <div class="input-group">
-                <input type="email" id="regEmail" placeholder="Email" required>
-            </div>
-            <div class="input-group">
-                <input type="password" id="regPassword" placeholder="Password" required>
-            </div>
-            <div class="input-group">
-                <select id="regRole" required>
-                    <option value="">Select Role</option>
-                    <option value="inventory_manager">Inventory Manager</option>
-                    <option value="warehouse_manager">Warehouse Manager</option>
-                    <option value="warehouse_staff">Warehouse Staff</option>
-                </select>
-            </div>
-            <button type="submit" class="login-btn">Submit Request</button>
-        </form>
-        <p id="regMessage" class="error-message"></p>
-        <p class="toggle-link" onclick="showLogin()">Back to Login</p>
+        </div>
+
+        <!-- ── Registration card ────────────────────────────────────── -->
+        <div class="login-container" id="registerContainer" style="display:none;">
+            <h2>Request access</h2>
+            <p class="subtitle">Submit your details for admin approval</p>
+            <form id="registerForm" autocomplete="on">
+                <div class="input-group">
+                    <input type="text" id="regName" placeholder="Full name" required autocomplete="name">
+                </div>
+                <div class="input-group">
+                    <input type="email" id="regEmail" placeholder="you@company.com" required autocomplete="email">
+                </div>
+                <div class="input-group">
+                    <input type="password" id="regPassword" placeholder="Choose a password" required autocomplete="new-password">
+                </div>
+                <div class="input-group">
+                    <select id="regRole" required>
+                        <option value="">Select your role</option>
+                        <option value="inventory_manager">Inventory Manager</option>
+                        <option value="warehouse_manager">Warehouse Manager</option>
+                        <option value="warehouse_staff">Warehouse Staff</option>
+                    </select>
+                </div>
+                <button type="submit" class="login-btn">Submit request</button>
+            </form>
+            <p id="regMessage" class="error-message"></p>
+            <p class="toggle-link" onclick="showLogin()">Back to sign in</p>
+        </div>
+
     </div>
 
     <script src="common.js"></script>
@@ -68,6 +90,10 @@
             e.preventDefault();
             const email = document.getElementById('email').value;
             const password = document.getElementById('password').value;
+            const btn = e.target.querySelector('button');
+            const original = btn.textContent;
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span> Signing in...';
             try {
                 const data = await apiFetch('/auth/login', {
                     method: 'POST',
@@ -77,28 +103,37 @@
                 window.location.href = 'dashboard.html';
             } catch (err) {
                 document.getElementById('error').textContent = err.message;
+                btn.disabled = false;
+                btn.textContent = original;
             }
         });
 
         // Handle public registration request
         document.getElementById('registerForm').addEventListener('submit', async (e) => {
             e.preventDefault();
-            const name = document.getElementById('regName').value;
-            const email = document.getElementById('regEmail').value;
+            const name     = document.getElementById('regName').value;
+            const email    = document.getElementById('regEmail').value;
             const password = document.getElementById('regPassword').value;
-            const role = document.getElementById('regRole').value;
+            const role     = document.getElementById('regRole').value;
+            const btn = e.target.querySelector('button');
+            const original = btn.textContent;
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span> Submitting...';
             try {
                 const data = await apiFetch('/auth/request', {
                     method: 'POST',
                     body: JSON.stringify({ name, email, password, role })
                 });
-                document.getElementById('regMessage').style.color = 'green';
+                document.getElementById('regMessage').style.color = '#6ee7b7';
                 document.getElementById('regMessage').textContent = data.message;
                 document.getElementById('registerForm').reset();
                 setTimeout(showLogin, 2000);
             } catch (err) {
-                document.getElementById('regMessage').style.color = '#e53e3e';
+                document.getElementById('regMessage').style.color = '#fca5a5';
                 document.getElementById('regMessage').textContent = err.message;
+            } finally {
+                btn.disabled = false;
+                btn.textContent = original;
             }
         });
     </script>

@@ -1,7 +1,12 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Tracking - Warehouse System</title>
+    <title>Stockwise AI — Tracking</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -89,19 +94,23 @@
                     
                     const anomalyKey = r.type === 'Stock-Out' ? r.request_id + '_out' : null;
                     const isAnomaly = anomalyKey && anomalyIds.has(anomalyKey);
-                    const rowBg = isAnomaly ? 'background:#fff8f8;' : '';
+                    const rowBg = isAnomaly ? 'background:rgba(244,63,94,0.06);' : '';
+                    const statusLower = (r.status || '').toLowerCase();
+                    const statusHtml = ['approved','pending','rejected'].includes(statusLower)
+                        ? `<span class="status-chip ${statusLower}">${r.status}</span>`
+                        : r.status;
                     const row = `<tr style="${rowBg}">
-                        <td>${r.type}</td>
+                        <td><span class="badge ${r.type==='Stock-Out'?'badge-cyan':'badge-purple'}">${r.type}</span></td>
                         <td>${r.request_id}</td>
-                        <td>${r.product_name}</td>
+                        <td><strong>${r.product_name}</strong></td>
                         <td>${r.qty}</td>
-                        <td>${r.status}</td>
+                        <td>${statusHtml}</td>
                         <td>${creatorDisplay}</td>
                         <td>${reviewerDisplay}</td>
                         <td>${r.rejection_reason || ''}</td>
-                        <td>${new Date(r.date).toLocaleString()}</td>
-                        <td>${r.updated ? new Date(r.updated).toLocaleString() : ''}</td>
-                        <td style="text-align:center;">${isAnomaly ? '<span style=\'background:#e74c3c; color:#fff; padding:2px 8px; border-radius:10px; font-size:0.75rem; font-weight:bold;\'>&#9888; ANOMALY</span>' : ''}</td>
+                        <td style="font-size:0.8rem; color:var(--text-faint);">${new Date(r.date).toLocaleString()}</td>
+                        <td style="font-size:0.8rem; color:var(--text-faint);">${r.updated ? new Date(r.updated).toLocaleString() : ''}</td>
+                        <td style="text-align:center;">${isAnomaly ? '<span class="anomaly-badge">Anomaly</span>' : ''}</td>
                     </tr>`;
                     tbody.insertAdjacentHTML('beforeend', row);
                 });

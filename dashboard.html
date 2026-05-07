@@ -1,92 +1,185 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>Dashboard - Warehouse System</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stockwise AI — Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 </head>
 <body>
     <div id="navbar"></div>
 
     <div class="container">
-        <h1>Dashboard</h1>
 
-        <div class="welcome-card">
-            <p>Welcome, <strong id="userName"></strong>!</p>
-            <p>Your role: <span class="role-badge" id="userRole"></span></p>
-            <p class="access-summary" id="accessSummary"></p>
+        <!-- ── Hero header ──────────────────────────────────────────── -->
+        <div class="flex-between" style="margin-bottom:18px; flex-wrap:wrap; gap:12px;">
+            <div>
+                <h1 style="margin:0; display:flex; align-items:center; gap:14px;">
+                    Dashboard
+                    <span class="badge-ai">AI Inside</span>
+                </h1>
+                <p style="margin-top:4px; color:var(--text-muted);">Real-time inventory intelligence powered by ML</p>
+            </div>
+            <div id="liveTimestamp" style="color:var(--text-faint); font-size:0.82rem;"></div>
         </div>
 
-        <h2>Quick Access</h2>
+        <!-- ── Welcome card ─────────────────────────────────────────── -->
+        <div class="welcome-card">
+            <h3 style="margin-bottom:6px;">Welcome back, <span id="userName">there</span> 👋</h3>
+            <div class="flex gap-12" style="align-items:center; flex-wrap:wrap;">
+                <span class="role-badge" id="userRole">role</span>
+                <span class="access-summary" id="accessSummary"></span>
+            </div>
+        </div>
+
+        <!-- ── Live stat tiles ──────────────────────────────────────── -->
+        <h2 class="section-heading">📊 Inventory Insights</h2>
+        <div class="stat-grid" id="statGrid">
+            <div class="stat-card">
+                <div class="stat-label">Total Products</div>
+                <div class="stat-value" id="statProducts">—</div>
+                <div class="stat-meta">SKUs in catalogue</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Stock On Hand</div>
+                <div class="stat-value" id="statStock">—</div>
+                <div class="stat-meta">total units</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Low Stock</div>
+                <div class="stat-value" id="statLowStock" style="color:#fcd34d;">—</div>
+                <div class="stat-meta">items below threshold</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Pending Approvals</div>
+                <div class="stat-value" id="statPending" style="color:#67e8f9;">—</div>
+                <div class="stat-meta">stock-in / stock-out</div>
+            </div>
+        </div>
+
+        <!-- ── Charts ───────────────────────────────────────────────── -->
+        <div class="chart-grid">
+            <div class="chart-card">
+                <h4>📦 Top 10 Products by Stock</h4>
+                <canvas id="chartTopProducts" height="220"></canvas>
+            </div>
+            <div class="chart-card">
+                <h4>📥 Stock-In by Status</h4>
+                <canvas id="chartStockIn" height="220"></canvas>
+            </div>
+            <div class="chart-card">
+                <h4>📤 Stock-Out by Status</h4>
+                <canvas id="chartStockOut" height="220"></canvas>
+            </div>
+        </div>
+
+        <!-- ── Quick access cards ───────────────────────────────────── -->
+        <h2 class="section-heading">⚡ Quick Access</h2>
         <div class="cards" id="quickLinks"></div>
 
-        <!-- ═══════════════════════════════════════════════════════
-             SECTION: AI DEMAND FORECAST (Linear Regression)
-             Visible to: admin, warehouse_manager, inventory_manager
-             Student 1 (Haleema) & Student 4 (Nikhil)
-             ═══════════════════════════════════════════════════════ -->
-        <div id="forecastSection" style="display:none; margin-top:40px;">
-            <h2>&#128200; AI Demand Forecast <span style="font-size:0.7rem; background:#3498db; color:#fff; padding:3px 10px; border-radius:12px; vertical-align:middle;">Linear Regression</span></h2>
-            <p style="color:#555; margin-bottom:16px; font-style:italic;">
-                Predicts stock demand for the next 7 days per product using Linear Regression
-                trained on 90 days of historical stock-out transactions.
-                Evaluated using MAE (Mean Absolute Error) and RMSE (Root Mean Squared Error).
+        <!-- ═══════════════════════════════════════════════════════════
+             AI DEMAND FORECAST — Linear Regression
+             ═══════════════════════════════════════════════════════════ -->
+        <div id="forecastSection" class="ai-section" style="display:none;">
+            <div class="ai-section-header">
+                <h2>📈 AI Demand Forecast</h2>
+                <span class="badge-ai">Linear Regression</span>
+                <span class="badge badge-cyan">7-day horizon</span>
+            </div>
+            <p class="ai-section-tagline">
+                A supervised ML model predicts stock demand for the next 7 days per product
+                using Linear Regression on 90 days of approved stock-out history. Accuracy
+                is evaluated with <strong>MAE</strong> (Mean Absolute Error) and
+                <strong>RMSE</strong> (Root Mean Squared Error).
             </p>
-            <button onclick="runDemandForecast()" id="forecastBtn">&#9654; Run Demand Forecast</button>
-            <span id="forecastTime" style="margin-left:12px; color:#888; font-size:0.85rem;"></span>
-            <div id="forecastResults" style="margin-top:20px;"></div>
+            <div class="action-row">
+                <button onclick="runDemandForecast()" id="forecastBtn" class="btn-ai pulse-ready">▶ Run Demand Forecast</button>
+                <span id="forecastTime" class="text-faint" style="font-size:0.82rem;"></span>
+            </div>
+            <div id="forecastResults" style="margin-top:18px;"></div>
         </div>
 
-        <!-- ═══════════════════════════════════════════════════════
-             SECTION: ISOLATION FOREST ANOMALY DETECTION
-             Visible to: admin, warehouse_manager
-             Student 1 (Haleema) & Student 3 (Keerthana)
-             ═══════════════════════════════════════════════════════ -->
-        <div id="anomalySection" style="display:none; margin-top:40px;">
-            <h2>&#128269; AI Anomaly Detection <span style="font-size:0.7rem; background:#e74c3c; color:#fff; padding:3px 10px; border-radius:12px; vertical-align:middle;">Isolation Forest</span></h2>
-            <p style="color:#555; margin-bottom:16px; font-style:italic;">
-                Uses Isolation Forest ML algorithm to detect abnormal stock transactions.
-                Analyses transaction frequency, quantity z-score, user activity patterns,
-                and hour-of-day distribution. Reports Precision, Recall and False Positive Rate.
+        <!-- ═══════════════════════════════════════════════════════════
+             AI ANOMALY DETECTION — Isolation Forest
+             ═══════════════════════════════════════════════════════════ -->
+        <div id="anomalySection" class="ai-section" style="display:none;">
+            <div class="ai-section-header">
+                <h2>🔍 AI Anomaly Detection</h2>
+                <span class="badge-ai">Isolation Forest</span>
+                <span class="badge badge-purple">Unsupervised ML</span>
+            </div>
+            <p class="ai-section-tagline">
+                Unsupervised Isolation Forest scans every transaction across 4 engineered
+                features — quantity z-score, daily frequency z-score, user repeat rate, and
+                hour-of-day deviation — and flags outliers. Reports
+                <strong>Precision</strong>, <strong>Recall</strong>, and
+                <strong>False Positive Rate</strong>.
             </p>
-            <button onclick="runMLAnomalies()" id="anomalyBtn">&#9654; Run Anomaly Detection</button>
-            <span id="anomalyScanTime" style="margin-left:12px; color:#888; font-size:0.85rem;"></span>
-            <div id="anomalyResults" style="margin-top:20px;"></div>
+            <div class="action-row">
+                <button onclick="runMLAnomalies()" id="anomalyBtn" class="btn-ai pulse-ready">▶ Run Anomaly Detection</button>
+                <span id="anomalyScanTime" class="text-faint" style="font-size:0.82rem;"></span>
+            </div>
+            <div id="anomalyResults" style="margin-top:18px;"></div>
         </div>
+
     </div>
 
     <script src="common.js"></script>
     <script>
+        // ── Auth & user header ──────────────────────────────────────────
         const user = requireAuth();
         document.getElementById('userName').textContent = user.name;
         document.getElementById('userRole').textContent = user.role.replace('_', ' ');
 
         const roleDescriptions = {
-            admin: 'Full system access: manage users, products, stock, locations, and all requests.',
-            inventory_manager: 'Create products, manage stock-in requests, view inventory and tracking.',
-            warehouse_manager: 'Approve/reject stock-in/out requests, assign locations, view products and inventory.',
-            warehouse_staff: 'Create stock-out requests, view products, inventory and locations.'
+            admin: 'Full system access · users · stock · locations',
+            inventory_manager: 'Manage products & stock-in requests',
+            warehouse_manager: 'Approve stock movements & manage locations',
+            warehouse_staff: 'Create stock-out requests & view inventory'
         };
         document.getElementById('accessSummary').textContent = roleDescriptions[user.role] || '';
 
+        // Live timestamp
+        const updateTs = () => {
+            const d = new Date();
+            document.getElementById('liveTimestamp').textContent =
+                'Live · ' + d.toLocaleString();
+        };
+        updateTs();
+        setInterval(updateTs, 30000);
+
+        // ── Quick access cards ──────────────────────────────────────────
         const roleLinks = {
             admin: ['Products','Stock-In','Stock-Out','Locations','Tracking','Users'],
             inventory_manager: ['Products','Stock-In','Tracking'],
             warehouse_manager: ['Products','Stock-In','Stock-Out','Locations','Tracking'],
             warehouse_staff: ['Products','Stock-Out','Locations','Tracking']
         };
-        const pages = {
-            'Products':'products.html','Stock-In':'stockin.html','Stock-Out':'stockout.html',
-            'Locations':'locations.html','Tracking':'tracking.html','Users':'users.html'
+        const linkMeta = {
+            'Products':  { page: 'products.html',  emoji: '📦', desc: 'View & manage SKUs' },
+            'Stock-In':  { page: 'stockin.html',   emoji: '📥', desc: 'Inbound stock requests' },
+            'Stock-Out': { page: 'stockout.html',  emoji: '📤', desc: 'Outbound dispatches' },
+            'Locations': { page: 'locations.html', emoji: '🗺️', desc: 'Warehouse zones' },
+            'Tracking':  { page: 'tracking.html',  emoji: '🛰️', desc: 'Full transaction history' },
+            'Users':     { page: 'users.html',     emoji: '👥', desc: 'Team & permissions' }
         };
         const linksDiv = document.getElementById('quickLinks');
         (roleLinks[user.role] || []).forEach(link => {
+            const m = linkMeta[link];
             const card = document.createElement('div');
             card.className = 'card';
-            card.innerHTML = `<h3>${link}</h3><p>Manage ${link.toLowerCase()}</p><button onclick="window.location.href='${pages[link]}'">${'Go'}</button>`;
+            card.innerHTML =
+                `<h3>${m.emoji} ${link}</h3>
+                 <p>${m.desc}</p>
+                 <button class="btn-secondary" onclick="window.location.href='${m.page}'">Open →</button>`;
             linksDiv.appendChild(card);
         });
 
-        // Show sections based on role
+        // Show AI sections by role
         if (['admin','warehouse_manager','inventory_manager'].includes(user.role)) {
             document.getElementById('forecastSection').style.display = 'block';
         }
@@ -94,136 +187,267 @@
             document.getElementById('anomalySection').style.display = 'block';
         }
 
-        // ── DEMAND FORECAST ─────────────────────────────────────────────
+        // ── Insight stats + charts ──────────────────────────────────────
+        async function loadInsights() {
+            try {
+                const [products, inventory, stockIn, stockOut] = await Promise.all([
+                    apiFetch('/products').catch(()=>[]),
+                    apiFetch('/inventory').catch(()=>[]),
+                    apiFetch('/stockin').catch(()=>[]),
+                    apiFetch('/stockout').catch(()=>[])
+                ]);
+
+                const totalProducts = products.length || 0;
+                const totalStock    = inventory.reduce((s, i) => s + (i.quantity || i.stock || 0), 0);
+                const lowStock      = inventory.filter(i => (i.quantity || i.stock || 0) < 10).length;
+                const pendingIn     = stockIn.filter(r => (r.status||'').toLowerCase() === 'pending').length;
+                const pendingOut    = stockOut.filter(r => (r.status||'').toLowerCase() === 'pending').length;
+
+                animateCount('statProducts', totalProducts);
+                animateCount('statStock',    totalStock);
+                animateCount('statLowStock', lowStock);
+                animateCount('statPending',  pendingIn + pendingOut);
+
+                renderTopProducts(inventory, products);
+                renderStatusDoughnut('chartStockIn',  stockIn,  ['#a78bfa','#fbbf24','#f43f5e']);
+                renderStatusDoughnut('chartStockOut', stockOut, ['#22d3ee','#fbbf24','#f43f5e']);
+            } catch (e) {
+                console.error('insights load failed', e);
+            }
+        }
+
+        function animateCount(elId, target) {
+            const el = document.getElementById(elId);
+            if (!el || isNaN(target)) return;
+            const start = 0;
+            const dur = 800;
+            const t0 = performance.now();
+            const tick = (t) => {
+                const k = Math.min(1, (t - t0) / dur);
+                const eased = 1 - Math.pow(1 - k, 3);
+                el.textContent = Math.round(start + (target - start) * eased).toLocaleString();
+                if (k < 1) requestAnimationFrame(tick);
+            };
+            requestAnimationFrame(tick);
+        }
+
+        // Common Chart.js dark-theme defaults
+        Chart.defaults.color = '#94a3b8';
+        Chart.defaults.borderColor = 'rgba(255,255,255,0.06)';
+        Chart.defaults.font.family = "'Inter', sans-serif";
+
+        function renderTopProducts(inventory, products) {
+            const merged = inventory.map(i => {
+                const p = products.find(p => p.product_id === i.product_id) || {};
+                return { name: p.name || ('#' + i.product_id), qty: i.quantity || i.stock || 0 };
+            }).sort((a,b) => b.qty - a.qty).slice(0, 10);
+
+            const ctx = document.getElementById('chartTopProducts');
+            if (!ctx) return;
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: merged.map(x => x.name),
+                    datasets: [{
+                        data: merged.map(x => x.qty),
+                        backgroundColor: ctx => {
+                            const g = ctx.chart.ctx.createLinearGradient(0,0,300,0);
+                            g.addColorStop(0, '#a78bfa');
+                            g.addColorStop(1, '#22d3ee');
+                            return g;
+                        },
+                        borderRadius: 6,
+                        borderSkipped: false
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    plugins: { legend: { display: false } },
+                    responsive: true,
+                    scales: {
+                        x: { grid: { color: 'rgba(255,255,255,0.04)' } },
+                        y: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        function renderStatusDoughnut(canvasId, rows, colors) {
+            const groups = { approved: 0, pending: 0, rejected: 0 };
+            rows.forEach(r => {
+                const s = (r.status || '').toLowerCase();
+                if (groups[s] !== undefined) groups[s]++;
+            });
+            const ctx = document.getElementById(canvasId);
+            if (!ctx) return;
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Approved','Pending','Rejected'],
+                    datasets: [{
+                        data: [groups.approved, groups.pending, groups.rejected],
+                        backgroundColor: colors,
+                        borderWidth: 0,
+                        spacing: 4,
+                        hoverOffset: 8
+                    }]
+                },
+                options: {
+                    cutout: '68%',
+                    plugins: {
+                        legend: { position: 'bottom', labels: { padding: 14, boxWidth: 10, boxHeight: 10 } }
+                    }
+                }
+            });
+        }
+
+        loadInsights();
+
+        // ════════════════════════════════════════════════════════════════
+        // AI: DEMAND FORECAST
+        // ════════════════════════════════════════════════════════════════
         async function runDemandForecast() {
             const btn = document.getElementById('forecastBtn');
             const resultsDiv = document.getElementById('forecastResults');
             const timeSpan = document.getElementById('forecastTime');
-            btn.disabled = true; btn.textContent = 'Running Linear Regression...';
-            resultsDiv.innerHTML = '<p style="color:#888;">Training model on historical data...</p>';
+            btn.classList.remove('pulse-ready');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span> Training Linear Regression…';
+            resultsDiv.innerHTML = '<p class="text-muted" style="font-size:0.88rem;">⚙️ Aggregating daily quantities, fitting regression curves, evaluating holdout…</p>';
             try {
                 const data = await apiFetch('/ml/demand-forecast');
-                timeSpan.textContent = 'Generated: ' + new Date(data.generated_at).toLocaleString();
+                timeSpan.textContent = '✓ Generated ' + new Date(data.generated_at).toLocaleString();
 
                 if (!data.forecasts || data.forecasts.length === 0) {
-                    resultsDiv.innerHTML = '<p class="error">Not enough historical data to forecast. Need at least 3 data points per product.</p>';
+                    resultsDiv.innerHTML = '<p class="error">⚠️ Not enough historical data to forecast. Need at least 3 distinct days of approved stock-outs per product.</p>';
                     return;
                 }
 
-                const trendIcon = t => t==='increasing'?'&#8593;&#128308;' : t==='decreasing'?'&#8595;&#128994;' : '&#8594;&#128992;';
+                const trendBadge = t =>
+                    t === 'increasing' ? '<span class="badge badge-danger">↑ rising</span>' :
+                    t === 'decreasing' ? '<span class="badge badge-success">↓ falling</span>' :
+                                         '<span class="badge badge-muted">→ stable</span>';
 
                 let html = `
-                <div style="background:#f0f7ff; border:1px solid #3498db; border-radius:8px; padding:16px; margin-bottom:20px;">
-                    <strong>&#129302; Model:</strong> Simple Linear Regression &nbsp;|&nbsp;
-                    <strong>Products Forecasted:</strong> ${data.products_forecasted} &nbsp;|&nbsp;
-                    <strong>Trained on:</strong> ${data.trained_on} transactions &nbsp;|&nbsp;
-                    <strong style="color:#e74c3c;">Overall MAE: ${data.overall_mae}</strong> &nbsp;|&nbsp;
-                    <strong style="color:#e74c3c;">Overall RMSE: ${data.overall_rmse}</strong>
-                    <br><small style="color:#666; margin-top:6px; display:block;">MAE = Mean Absolute Error &nbsp;|&nbsp; RMSE = Root Mean Squared Error &nbsp;|&nbsp; Lower values = better accuracy</small>
+                <div class="ai-meta-bar">
+                    <span><strong>Model</strong> Simple Linear Regression</span>
+                    <span><strong>Products forecast</strong> ${data.products_forecasted}</span>
+                    <span><strong>Trained on</strong> ${data.trained_on} transactions</span>
+                    <span><strong>MAE</strong> <span class="badge badge-warning">${data.overall_mae}</span></span>
+                    <span><strong>RMSE</strong> <span class="badge badge-danger">${data.overall_rmse}</span></span>
                 </div>
                 <div style="overflow-x:auto;">
-                <table style="width:100%; border-collapse:collapse; font-size:0.88rem;">
+                <table>
                     <thead>
-                        <tr style="background:#2c3e50; color:#fff;">
-                            <th style="padding:10px; text-align:left;">Product</th>
-                            <th style="padding:10px; text-align:center;">Avg Daily Demand</th>
-                            <th style="padding:10px; text-align:center;">Predicted Next 7 Days</th>
-                            <th style="padding:10px; text-align:center;">Trend</th>
-                            <th style="padding:10px; text-align:center;">MAE</th>
-                            <th style="padding:10px; text-align:center;">RMSE</th>
-                            <th style="padding:10px; text-align:center;">Data Points</th>
+                        <tr>
+                            <th>Product</th>
+                            <th style="text-align:center;">Avg daily</th>
+                            <th style="text-align:center;">Next 7 days</th>
+                            <th style="text-align:center;">Trend</th>
+                            <th style="text-align:center;">MAE</th>
+                            <th style="text-align:center;">RMSE</th>
+                            <th style="text-align:center;">Data pts</th>
                         </tr>
                     </thead>
                     <tbody>`;
-
-                data.forecasts.slice(0, 20).forEach((f, idx) => {
-                    const bg = idx % 2 === 0 ? '#fff' : '#f9f9f9';
-                    html += `<tr style="background:${bg};">
-                        <td style="padding:8px 10px; font-weight:600;">${f.product_name}</td>
-                        <td style="padding:8px 10px; text-align:center;">${f.avg_daily_demand}</td>
-                        <td style="padding:8px 10px; text-align:center; font-weight:bold; color:#2c3e50;">${f.predicted_next_7_days_total}</td>
-                        <td style="padding:8px 10px; text-align:center;">${trendIcon(f.trend)} ${f.trend}</td>
-                        <td style="padding:8px 10px; text-align:center; color:#e67e22;">${f.mae}</td>
-                        <td style="padding:8px 10px; text-align:center; color:#e74c3c;">${f.rmse}</td>
-                        <td style="padding:8px 10px; text-align:center; color:#888;">${f.data_points_used}</td>
+                data.forecasts.slice(0, 20).forEach(f => {
+                    html += `<tr>
+                        <td><strong>${f.product_name}</strong></td>
+                        <td style="text-align:center;">${f.avg_daily_demand}</td>
+                        <td style="text-align:center;"><strong style="color:var(--accent-cyan);">${f.predicted_next_7_days_total}</strong></td>
+                        <td style="text-align:center;">${trendBadge(f.trend)}</td>
+                        <td style="text-align:center; color:#fcd34d;">${f.mae}</td>
+                        <td style="text-align:center; color:#fda4af;">${f.rmse}</td>
+                        <td style="text-align:center; color:var(--text-faint);">${f.data_points_used}</td>
                     </tr>`;
                 });
-
                 html += `</tbody></table></div>`;
                 if (data.forecasts.length > 20) {
-                    html += `<p style="color:#888; font-size:0.85rem; margin-top:8px;">Showing top 20 of ${data.forecasts.length} products by predicted demand.</p>`;
+                    html += `<p class="text-faint" style="font-size:0.82rem; margin-top:10px;">Showing top 20 of ${data.forecasts.length} products by predicted demand.</p>`;
                 }
                 resultsDiv.innerHTML = html;
-            } catch(err) {
+            } catch (err) {
                 resultsDiv.innerHTML = '<p class="error">Forecast failed: ' + err.message + '</p>';
             } finally {
-                btn.disabled = false; btn.textContent = '&#9654; Run Demand Forecast';
+                btn.disabled = false;
+                btn.innerHTML = '▶ Run Demand Forecast';
             }
         }
 
-        // ── ISOLATION FOREST ANOMALY DETECTION ──────────────────────────
+        // ════════════════════════════════════════════════════════════════
+        // AI: ISOLATION FOREST ANOMALY DETECTION
+        // ════════════════════════════════════════════════════════════════
         async function runMLAnomalies() {
             const btn = document.getElementById('anomalyBtn');
             const resultsDiv = document.getElementById('anomalyResults');
             const timeSpan = document.getElementById('anomalyScanTime');
-            btn.disabled = true; btn.textContent = 'Running Isolation Forest...';
-            resultsDiv.innerHTML = '<p style="color:#888;">Building isolation trees and scoring transactions...</p>';
+            btn.classList.remove('pulse-ready');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span> Building isolation trees…';
+            resultsDiv.innerHTML = '<p class="text-muted" style="font-size:0.88rem;">🌲 Sampling subspaces, computing path lengths, scoring each transaction…</p>';
             try {
                 const data = await apiFetch('/ml/anomalies');
-                timeSpan.textContent = 'Scanned: ' + new Date(data.generated_at).toLocaleString();
-                const m = data.metrics;
+                timeSpan.textContent = '✓ Scanned ' + new Date(data.generated_at).toLocaleString();
+                const m = data.metrics || {};
 
                 let html = `
-                <div style="background:#fff3f3; border:1px solid #e74c3c; border-radius:8px; padding:16px; margin-bottom:20px;">
-                    <strong>&#129302; Model:</strong> Isolation Forest &nbsp;|&nbsp;
-                    <strong>Transactions Analysed:</strong> ${data.total_transactions} &nbsp;|&nbsp;
-                    <strong>Anomalies Detected:</strong> ${data.total_anomalies} &nbsp;|&nbsp;
-                    <strong>Threshold:</strong> ${data.threshold_used}
-                    <br><br>
-                    <span style="background:#e74c3c; color:#fff; padding:4px 12px; border-radius:12px; font-size:0.85rem; margin-right:8px;">Precision: ${m.precision}</span>
-                    <span style="background:#e67e22; color:#fff; padding:4px 12px; border-radius:12px; font-size:0.85rem; margin-right:8px;">Recall: ${m.recall}</span>
-                    <span style="background:#8e44ad; color:#fff; padding:4px 12px; border-radius:12px; font-size:0.85rem; margin-right:8px;">False Positive Rate: ${m.false_positive_rate}</span>
-                    <br><small style="color:#666; margin-top:8px; display:block;">TP: ${m.true_positives} &nbsp;|&nbsp; FP: ${m.false_positives} &nbsp;|&nbsp; FN: ${m.false_negatives} &nbsp;|&nbsp; TN: ${m.true_negatives}</small>
-                    <small style="color:#666;">Features: Transaction quantity z-score, daily frequency z-score, user repeat rate, hour-of-day deviation</small>
-                </div>`;
+                <div class="ai-meta-bar">
+                    <span><strong>Model</strong> Isolation Forest</span>
+                    <span><strong>Transactions</strong> ${data.total_transactions ?? '—'}</span>
+                    <span><strong>Anomalies</strong> ${data.total_anomalies ?? '—'}</span>
+                    <span><strong>Threshold</strong> ${data.threshold_used ?? '—'}</span>
+                </div>
+                <div class="action-row" style="margin-bottom:10px;">
+                    <span class="badge badge-danger">Precision: ${m.precision ?? '—'}</span>
+                    <span class="badge badge-warning">Recall: ${m.recall ?? '—'}</span>
+                    <span class="badge badge-purple">FPR: ${m.false_positive_rate ?? '—'}</span>
+                </div>
+                <p class="text-faint" style="font-size:0.78rem; margin-bottom:14px;">
+                    TP: ${m.true_positives ?? '—'} · FP: ${m.false_positives ?? '—'} ·
+                    FN: ${m.false_negatives ?? '—'} · TN: ${m.true_negatives ?? '—'} ·
+                    Features: quantity z-score, daily-frequency z-score, user repeat rate, hour-of-day deviation
+                </p>`;
 
-                if (data.anomalies.length === 0) {
-                    html += '<p style="color:green; font-weight:600;">&#10003; No anomalous transactions detected.\</p>';
+                if (!data.anomalies || data.anomalies.length === 0) {
+                    html += '<p style="color:#6ee7b7; font-weight:600;">✓ No anomalous transactions detected — the model considers all current movements normal.</p>';
                 } else {
-                    html += `<p style="font-weight:600; margin-bottom:12px;">Top ${data.anomalies.length} Anomalous Transactions:</p>
+                    html += `
+                    <p style="font-weight:600; margin-bottom:10px;">Top ${data.anomalies.length} flagged transactions:</p>
                     <div style="overflow-x:auto;">
-                    <table style="width:100%; border-collapse:collapse; font-size:0.85rem;">
+                    <table>
                         <thead>
-                            <tr style="background:#2c3e50; color:#fff;">
-                                <th style="padding:8px;">ID</th>
-                                <th style="padding:8px;">Product</th>
-                                <th style="padding:8px;">Qty</th>
-                                <th style="padding:8px;">User</th>
-                                <th style="padding:8px;">Status</th>
-                                <th style="padding:8px;">Anomaly Score</th>
-                                <th style="padding:8px;">Timestamp</th>
+                            <tr>
+                                <th>ID</th>
+                                <th>Product</th>
+                                <th style="text-align:center;">Qty</th>
+                                <th>User</th>
+                                <th>Status</th>
+                                <th style="text-align:center;">Score</th>
+                                <th>Time</th>
                             </tr>
-                        </thead><tbody>`;
-                    data.anomalies.forEach((a, idx) => {
-                        const scoreColor = a.anomaly_score > 0.75 ? '#e74c3c' : a.anomaly_score > 0.65 ? '#e67e22' : '#f39c12';
-                        const bg = idx % 2 === 0 ? '#fff' : '#fdf0f0';
-                        html += `<tr style="background:${bg};">
-                            <td style="padding:7px; text-align:center;">${a.request_id}</td>
-                            <td style="padding:7px;">${a.product_name}</td>
-                            <td style="padding:7px; text-align:center; font-weight:bold;">${a.quantity}</td>
-                            <td style="padding:7px;">${a.user_name}</td>
-                            <td style="padding:7px; text-align:center;">${a.status}</td>
-                            <td style="padding:7px; text-align:center; font-weight:bold; color:${scoreColor};">${a.anomaly_score}</td>
-                            <td style="padding:7px; font-size:0.8rem;">${new Date(a.timestamp).toLocaleString()}</td>
+                        </thead>
+                        <tbody>`;
+                    data.anomalies.forEach(a => {
+                        const score = parseFloat(a.anomaly_score);
+                        const cls = score > 0.75 ? 'badge-danger' : score > 0.65 ? 'badge-warning' : 'badge-muted';
+                        html += `<tr>
+                            <td>${a.request_id}</td>
+                            <td><strong>${a.product_name}</strong></td>
+                            <td style="text-align:center;"><strong>${a.quantity}</strong></td>
+                            <td>${a.user_name}</td>
+                            <td><span class="status-chip ${(a.status||'').toLowerCase()}">${a.status}</span></td>
+                            <td style="text-align:center;"><span class="badge ${cls}">${a.anomaly_score}</span></td>
+                            <td style="font-size:0.78rem; color:var(--text-faint);">${new Date(a.timestamp).toLocaleString()}</td>
                         </tr>`;
                     });
                     html += '</tbody></table></div>';
                 }
                 resultsDiv.innerHTML = html;
-            } catch(err) {
+            } catch (err) {
                 resultsDiv.innerHTML = '<p class="error">Anomaly detection failed: ' + err.message + '</p>';
             } finally {
-                btn.disabled = false; btn.textContent = '&#9654; Run Anomaly Detection';
+                btn.disabled = false;
+                btn.innerHTML = '▶ Run Anomaly Detection';
             }
         }
     </script>

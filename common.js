@@ -107,11 +107,13 @@ function renderNavbar() {
         'Users': 'users.html'
     };
 
-    let html = '<div class="nav-container"><span class="logo">Warehouse System</span><div class="nav-links">';
+    const currentPage = window.location.pathname.split('/').pop();
+    let html = '<div class="nav-container"><a href="dashboard.html" class="logo" style="text-decoration:none;">Stockwise AI</a><div class="nav-links">';
     (roleLinks[user.role] || []).forEach(link => {
-        html += `<a href="${pages[link]}">${link}</a>`;
+        const page = pages[link];
+        html += `<a href="${page}"${currentPage === page ? ' class="active"' : ''}>${link}</a>`;
     });
-    html += '</div><button class="logout-btn" onclick="logout()">Logout</button></div>';
+    html += '</div><button class="logout-btn" onclick="logout()">Sign out</button></div>';
     nav.innerHTML = html;
 }
 
