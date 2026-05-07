@@ -58,16 +58,25 @@
              Visible to: admin, warehouse_manager
              Student 2 (Pradesh)
              ═══════════════════════════════════════════════════════ -->
-        <div id="utilisationSection" style="display:none; margin-top:40px;">
-            <h2>&#128230; Location Intelligence <span style="font-size:0.7rem; background:#27ae60; color:#fff; padding:3px 10px; border-radius:12px; vertical-align:middle;">ML Utilisation Model</span></h2>
-            <p style="color:#555; margin-bottom:16px; font-style:italic;">
+        <div id="utilisationSection" class="ai-section" style="display:none;">
+            <div class="ai-section-header">
+                <h2>📦 Location Intelligence</h2>
+                <span class="badge-ai">ML Utilisation Model</span>
+                <span class="badge badge-cyan">Weighted Scoring</span>
+            </div>
+            <p class="ai-section-tagline">
                 A lightweight ML model analyses product count, total stock volume, and retrieval
                 frequency per location. Scores each location 0–100 and classifies as
-                Overloaded / Normal / Underutilised. Fires smart alerts at threshold boundaries.
+                <strong style="color:#fda4af;">Overloaded</strong>,
+                <strong style="color:#6ee7b7;">Normal</strong>, or
+                <strong style="color:#fcd34d;">Underutilised</strong>.
+                Fires smart alerts at threshold boundaries.
             </p>
-            <button onclick="runLocationIntelligence()" id="utilisationBtn">&#9654; Analyse Location Utilisation</button>
-            <span id="utilisationTime" style="margin-left:12px; color:#888; font-size:0.85rem;"></span>
-            <div id="utilisationResults" style="margin-top:20px;"></div>
+            <div class="action-row">
+                <button onclick="runLocationIntelligence()" id="utilisationBtn" class="btn-ai pulse-ready">▶ Analyse Location Utilisation</button>
+                <span id="utilisationTime" class="text-faint" style="font-size:0.82rem;"></span>
+            </div>
+            <div id="utilisationResults" style="margin-top:18px;"></div>
         </div>
     </div>
 
@@ -208,74 +217,88 @@
             const btn = document.getElementById('utilisationBtn');
             const resultsDiv = document.getElementById('utilisationResults');
             const timeSpan = document.getElementById('utilisationTime');
+            btn.classList.remove('pulse-ready');
             btn.disabled = true;
-            btn.textContent = 'Analysing...';
-            resultsDiv.innerHTML = '<p style="color:#888;">Scoring locations...</p>';
+            btn.innerHTML = '<span class="spinner"></span> Scoring locations…';
+            resultsDiv.innerHTML = '<p class="text-muted" style="font-size:0.88rem;">⚙️ Computing weighted utilisation scores across all warehouse zones…</p>';
             try {
                 const data = await apiFetch('/ml/location-utilisation');
-                timeSpan.textContent = 'Generated: ' + new Date(data.generated_at).toLocaleString();
+                timeSpan.textContent = '✓ Generated ' + new Date(data.generated_at).toLocaleString();
                 const s = data.summary;
 
+                // ── Model meta bar ─────────────────────────────────────
                 let html = `
-                <div style="background:#f0fff4; border:1px solid #27ae60; border-radius:8px; padding:16px; margin-bottom:20px;">
-                    <strong>&#129302; Model:</strong> ${data.model} &nbsp;|&nbsp;
-                    <strong>Locations Scored:</strong> ${s.total}
-                    <br><br>
-                    <span style="background:#e74c3c; color:#fff; padding:4px 12px; border-radius:12px; font-size:0.85rem; margin-right:8px;">&#128308; Overloaded: ${s.overloaded}</span>
-                    <span style="background:#27ae60; color:#fff; padding:4px 12px; border-radius:12px; font-size:0.85rem; margin-right:8px;">&#128994; Normal: ${s.normal}</span>
-                    <span style="background:#f39c12; color:#fff; padding:4px 12px; border-radius:12px; font-size:0.85rem; margin-right:8px;">&#128992; Underutilised: ${s.underutilised}</span>
-                    <span style="background:#3498db; color:#fff; padding:4px 12px; border-radius:12px; font-size:0.85rem;">Classification Accuracy: ${(s.classification_accuracy * 100).toFixed(1)}%</span>
-                    <br><small style="color:#666; margin-top:8px; display:block;">Weights: Product Count 40% | Stock Volume 35% | Retrieval Frequency 25%</small>
-                </div>`;
+                <div class="ai-meta-bar">
+                    <span><strong>Model</strong> ${data.model}</span>
+                    <span><strong>Locations scored</strong> ${s.total}</span>
+                    <span><strong>Accuracy</strong> <span class="badge badge-cyan">${(s.classification_accuracy * 100).toFixed(1)}%</span></span>
+                </div>
+                <div class="action-row" style="margin-bottom:14px;">
+                    <span class="badge badge-danger">🔴 Overloaded: ${s.overloaded}</span>
+                    <span class="badge badge-success">🟢 Normal: ${s.normal}</span>
+                    <span class="badge badge-warning">🟡 Underutilised: ${s.underutilised}</span>
+                </div>
+                <p class="text-faint" style="font-size:0.78rem; margin-bottom:18px;">
+                    Feature weights: Product Count 40% · Stock Volume 35% · Retrieval Frequency 25%
+                </p>`;
 
-                // Show alerts first
+                // ── Smart alerts (dark-theme cards) ────────────────────
                 if (data.alerts && data.alerts.length > 0) {
-                    html += '<div style="margin-bottom:20px;">';
+                    html += '<div style="display:flex; flex-direction:column; gap:8px; margin-bottom:22px;">';
                     data.alerts.forEach(alert => {
-                        const color = alert.severity === 'high' ? '#e74c3c' : '#f39c12';
-                        const bg    = alert.severity === 'high' ? '#fdecea' : '#fefce8';
-                        html += `<div style="border-left:5px solid ${color}; background:${bg}; padding:10px 14px; border-radius:6px; margin-bottom:8px;">
-                            <strong style="color:${color};">&#9888; ${alert.severity.toUpperCase()} ALERT:</strong>
-                            <span style="margin-left:8px;">${alert.message}</span>
+                        const high = alert.severity === 'high';
+                        const accent  = high ? '#fda4af' : '#fcd34d';
+                        const bg      = high ? 'rgba(244,63,94,0.10)' : 'rgba(251,191,36,0.10)';
+                        const border  = high ? 'rgba(244,63,94,0.35)' : 'rgba(251,191,36,0.35)';
+                        html += `
+                        <div style="border-left:4px solid ${accent}; background:${bg}; border:1px solid ${border}; border-left-width:4px; padding:12px 16px; border-radius:var(--radius-md); display:flex; align-items:center; gap:12px;">
+                            <span style="background:${accent}; color:#0a0e1a; font-weight:700; font-size:0.7rem; padding:3px 9px; border-radius:var(--radius-pill); text-transform:uppercase; letter-spacing:0.06em; flex-shrink:0;">⚠ ${alert.severity}</span>
+                            <span style="color:var(--text-primary); font-size:0.9rem;">${alert.message}</span>
                         </div>`;
                     });
                     html += '</div>';
                 }
 
-                // Location table
+                // ── Location utilisation table ─────────────────────────
                 html += `<div style="overflow-x:auto;">
-                <table style="width:100%; border-collapse:collapse; font-size:0.88rem;">
+                <table>
                     <thead>
-                        <tr style="background:#2c3e50; color:#fff;">
-                            <th style="padding:10px; text-align:left;">Location</th>
-                            <th style="padding:10px; text-align:center;">Products</th>
-                            <th style="padding:10px; text-align:center;">Stock Volume</th>
-                            <th style="padding:10px; text-align:center;">Retrievals</th>
-                            <th style="padding:10px; text-align:center;">Utilisation Score</th>
-                            <th style="padding:10px; text-align:center;">Classification</th>
+                        <tr>
+                            <th>Location</th>
+                            <th style="text-align:center;">Products</th>
+                            <th style="text-align:center;">Stock Volume</th>
+                            <th style="text-align:center;">Retrievals</th>
+                            <th style="text-align:center; min-width:200px;">Utilisation Score</th>
+                            <th style="text-align:center;">Classification</th>
                         </tr>
-                    </thead><tbody>`;
+                    </thead>
+                    <tbody>`;
 
-                data.locations.forEach((loc, idx) => {
-                    const classColor = loc.classification === 'overloaded' ? '#e74c3c'
-                                     : loc.classification === 'underutilised' ? '#f39c12' : '#27ae60';
-                    const classBg   = loc.classification === 'overloaded' ? '#fdecea'
-                                     : loc.classification === 'underutilised' ? '#fefce8' : '#f0fff4';
-                    const bg = idx % 2 === 0 ? '#fff' : '#f9f9f9';
-                    const barWidth = Math.max(2, loc.utilisation_score);
-                    html += `<tr style="background:${bg};">
-                        <td style="padding:8px 10px; font-weight:600;">Zone ${loc.label}</td>
-                        <td style="padding:8px 10px; text-align:center;">${loc.features.product_count}</td>
-                        <td style="padding:8px 10px; text-align:center;">${loc.features.total_stock_volume}</td>
-                        <td style="padding:8px 10px; text-align:center;">${loc.features.retrieval_frequency}</td>
-                        <td style="padding:8px 10px; text-align:center;">
-                            <div style="background:#eee; border-radius:4px; height:16px; width:100%; position:relative;">
-                                <div style="background:${classColor}; width:${barWidth}%; height:100%; border-radius:4px;"></div>
-                                <span style="position:absolute; top:0; left:50%; transform:translateX(-50%); font-size:0.75rem; line-height:16px; font-weight:bold;">${loc.utilisation_score}%</span>
+                data.locations.forEach(loc => {
+                    const cls = loc.classification;
+                    // Colour mapping using design-system tokens
+                    const barColor =
+                        cls === 'overloaded'     ? 'linear-gradient(90deg,#e11d48,#f43f5e)' :
+                        cls === 'underutilised'  ? 'linear-gradient(90deg,#d97706,#fbbf24)' :
+                                                   'linear-gradient(90deg,#059669,#10b981)';
+                    const chipClass =
+                        cls === 'overloaded'     ? 'badge-danger' :
+                        cls === 'underutilised'  ? 'badge-warning' :
+                                                   'badge-success';
+                    const barWidth = Math.max(2, Math.min(100, loc.utilisation_score));
+                    html += `<tr>
+                        <td><strong>Zone ${loc.label}</strong></td>
+                        <td style="text-align:center;">${loc.features.product_count}</td>
+                        <td style="text-align:center;">${loc.features.total_stock_volume}</td>
+                        <td style="text-align:center;">${loc.features.retrieval_frequency}</td>
+                        <td style="text-align:center;">
+                            <div style="background:rgba(255,255,255,0.06); border-radius:var(--radius-pill); height:18px; width:100%; position:relative; overflow:hidden;">
+                                <div style="background:${barColor}; width:${barWidth}%; height:100%; border-radius:var(--radius-pill); transition:width 0.6s ease;"></div>
+                                <span style="position:absolute; top:0; left:0; right:0; text-align:center; font-size:0.75rem; line-height:18px; font-weight:700; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,0.6);">${loc.utilisation_score}%</span>
                             </div>
                         </td>
-                        <td style="padding:8px 10px; text-align:center;">
-                            <span style="background:${classBg}; color:${classColor}; border:1px solid ${classColor}; padding:3px 10px; border-radius:12px; font-size:0.8rem; font-weight:600; text-transform:capitalize;">${loc.classification}</span>
+                        <td style="text-align:center;">
+                            <span class="badge ${chipClass}" style="text-transform:capitalize;">${loc.classification}</span>
                         </td>
                     </tr>`;
                 });
@@ -286,7 +309,7 @@
                 resultsDiv.innerHTML = '<p class="error">Location analysis failed: ' + err.message + '</p>';
             } finally {
                 btn.disabled = false;
-                btn.textContent = '&#9654; Analyse Location Utilisation';
+                btn.innerHTML = '▶ Analyse Location Utilisation';
             }
         }
 
